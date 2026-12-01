@@ -5585,5 +5585,8 @@ app.get('/', checkAuth, (req, res) => {
 // Telegram-бот звітів (реклама ФБ + замовлення). Вмикається TG_REPORT_BOT_TOKEN / TG_REPORT_CHAT_ID.
 require('./telegram')({ pool, getEconomicsSettings, fxSpendSql, articleCplMap, syncAllFbAccounts, fbLiveStatuses, getReturnAlerts });
 
+// Щоденний бекап бази в Telegram (04:xx Київ). Вмикається TG_BACKUP_CHAT_ID.
+require('./backup')({ pool });
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`tomireal CRM running on ${PORT}`));
