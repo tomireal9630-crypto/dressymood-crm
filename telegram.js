@@ -351,6 +351,8 @@ module.exports = function initTelegramReports(deps) {
       await send(`ID цього чату: <code>${esc(from)}</code>\nВстав його в Railway як змінну <b>TG_REPORT_CHAT_ID</b>.`, from);
       return;
     }
+    // /id — у будь-якому чаті відповідає лише його id (для TG_BACKUP_CHAT_ID), без даних
+    if (cmd === '/id') return send(`ID цього чату: <code>${esc(from)}</code>`, from);
     if (from !== chatId) return; // чужі чати ігноруємо
 
     const today = kyivDate();
