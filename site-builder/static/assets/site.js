@@ -103,12 +103,13 @@
   function validate(form) {
     var ok = true;
     $$('.field', form).forEach(function (f) {
-      var inp = $('input, textarea', f);
+      var inp = $('input, textarea, select', f);
+      if (!inp) return;
       var old = $('.err', f); if (old) old.remove();
       f.classList.remove('is-err');
       var msg = '';
       if (inp.required && !inp.value.trim()) msg = L.required;
-      else if (inp.name === 'phone' && !normPhone(inp.value)) msg = L.phoneInvalid;
+      else if (inp.name === 'phone' && (inp.required || inp.value.trim()) && !normPhone(inp.value)) msg = L.phoneInvalid;
       if (msg) {
         ok = false; f.classList.add('is-err');
         var e = document.createElement('span'); e.className = 'err'; e.textContent = msg; f.appendChild(e);
@@ -145,6 +146,7 @@
       thumbs.innerHTML = c.photos.map(function (ph, i) { return '<li><button type="button" data-goto="' + i + '"' + (i ? '' : ' aria-current="true"') + ' aria-label="' + (i + 1) + '"><img src="' + ph.w480 + '" alt="" width="96" height="120"></button></li>'; }).join('');
       dots.innerHTML = c.photos.map(function (_, i) { return '<li' + (i ? '' : ' class="on"') + '></li>'; }).join('');
       track$.scrollLeft = 0;
+      if (typeof gSync === 'function') gSync();
     }
     function syncSizes(c) {
       $$('.size-opt', form).forEach(function (lab) {
@@ -188,16 +190,31 @@
     if (ps) { var si = form.querySelector('input[name=size][value="' + CSS.escape(ps) + '"]'); if (si && !si.disabled) si.checked = true; }
     syncStock();
 
-    // Галерея: точки й мініатюри стежать за прокруткою
-    track$.addEventListener('scroll', function () {
-      var i = Math.round(track$.scrollLeft / track$.clientWidth);
+    // Галерея: точки, мініатюри, лічильник і стрілки стежать за прокруткою
+    var countEl = $('[data-count]'), navs = $$('[data-step]');
+    var gIdx = function () { return Math.round(track$.scrollLeft / (track$.clientWidth || 1)); };
+    var gLen = function () { return colorOf().photos.length; };
+    function gSync() {
+      var i = gIdx(), n = gLen();
       $$('li', dots).forEach(function (d, k) { d.classList.toggle('on', k === i); });
-      $$('button', thumbs).forEach(function (b, k) { if (k === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
-    }, { passive: true });
+      $$('button', thumbs).forEach(function (b, k) {
+        if (k === i) { b.setAttribute('aria-current', 'true'); if (b.scrollIntoView && thumbs.scrollHeight > thumbs.clientHeight) b.scrollIntoView({ block: 'nearest' }); }
+        else b.removeAttribute('aria-current');
+      });
+      if (countEl) { countEl.textContent = (i + 1) + ' / ' + n; countEl.hidden = n < 2; }
+      (navs || []).forEach(function (b) { b.hidden = n < 2; b.disabled = +b.getAttribute('data-step') < 0 ? i === 0 : i >= n - 1; });
+    }
+    function gGo(i) { track$.scrollTo({ left: track$.clientWidth * Math.max(0, Math.min(gLen() - 1, i)), behavior: 'smooth' }); }
+    track$.addEventListener('scroll', gSync, { passive: true });
     thumbs.addEventListener('click', function (e) {
       var b = e.target.closest('[data-goto]'); if (!b) return;
-      track$.scrollTo({ left: track$.clientWidth * +b.getAttribute('data-goto'), behavior: 'smooth' });
+      gGo(+b.getAttribute('data-goto'));
     });
+    navs.forEach(function (b) { b.addEventListener('click', function () { gGo(gIdx() + +b.getAttribute('data-step')); }); });
+    $('.g-main').addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); gGo(gIdx() + (e.key === 'ArrowRight' ? 1 : -1)); }
+    });
+    gSync();
 
     function needSize() {
       if (sizeOf()) return false;
@@ -273,6 +290,28 @@
       rec.unshift({ s: P.slug, n: P.name, i: P.colors[0].photos[0].w480, p: P.price });
       localStorage.setItem(RK, JSON.stringify(rec.slice(0, 8)));
     } catch (err) {}
+
+    // Відгуки: «показати ще» і форма (відгук іде в CRM на перевірку)
+    var more = $('[data-more-reviews]');
+    if (more) more.addEventListener('click', function () { $$('[data-reviews] li[hidden]').forEach(function (li) { li.hidden = false; }); more.remove(); });
+    var rf = $('[data-review]');
+    if (rf && S.review) {
+      rf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var rating = (rf.querySelector('input[name=rating]:checked') || {}).value;
+        var rh = $('[data-rating-hint]', rf);
+        rh.textContent = rating ? '' : L.rvChooseRating;
+        if (!validate(rf) || !rating) return;
+        var btn = $('button[type=submit]', rf), label = btn.textContent;
+        btn.disabled = true; btn.textContent = L.sending;
+        fetch(S.review, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+          product: P.id, slug: P.slug, rating: +rating, name: rf.name.value.trim(), size: rf.size.value, text: rf.text.value.trim(),
+          phone: rf.phone.value.trim() ? normPhone(rf.phone.value) : '', website: rf.website.value, lang: S.lang }) })
+          .then(function (r) { if (!r.ok) throw new Error(r.status); })
+          .then(function () { rf.outerHTML = '<p class="rv-done"><strong>' + escH(L.rvThanks) + '</strong></p>'; })
+          .catch(function () { btn.disabled = false; btn.textContent = label; toast(L.rvError); });
+      });
+    }
 
     // Швидке замовлення: розмір не обов'язковий — менеджер уточнить
     var qd = document.getElementById('quick');

@@ -35,6 +35,8 @@ module.exports = function registerSite(app, deps) {
       size TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ DEFAULT now())`);
     await pool.query(`CREATE TABLE IF NOT EXISTS site_review_links (
       token TEXT PRIMARY KEY, order_id INT NOT NULL, created_at TIMESTAMPTZ DEFAULT now(), used_at TIMESTAMPTZ)`);
+    // Відгуки з форми на сайті: телефон (не публікується) — щоб знайти покупку
+    await pool.query(`ALTER TABLE site_reviews ADD COLUMN IF NOT EXISTS phone TEXT DEFAULT '', ADD COLUMN IF NOT EXISTS source TEXT DEFAULT 'link'`);
     // Стартові категорії, якщо порожньо
     const c = await pool.query('SELECT COUNT(*)::int AS n FROM site_categories');
     if (!c.rows[0].n) {
@@ -139,7 +141,7 @@ module.exports = function registerSite(app, deps) {
         }
       }
       const rv = revs.rows.filter((x) => x.site_product_id === r.id)
-        .map((x) => ({ name: x.name, rating: x.rating, text: x.text, size: x.size || '', date: new Date(x.created_at).toISOString().slice(0, 10) }));
+        .map((x) => ({ name: x.name, rating: x.rating, text: x.text, size: x.size || '', verified: !!x.order_id, date: new Date(x.created_at).toISOString().slice(0, 10) }));
       return {
         id: r.id, slug: r.slug, category: r.category_id, published: r.published,
         article: cleanArticle(d.article || r.crm_article || r.id), crm_article: r.crm_article || '',
@@ -265,6 +267,39 @@ module.exports = function registerSite(app, deps) {
       console.error('[site order]', err.message);
       res.status(500).json({ error: err.message });
     } finally { client.release(); }
+  });
+
+  // ---------- Відгук з форми на сторінці товару → модерація ----------
+  // Якщо вказаний телефон має замовлення «Продажа» з цим товаром — відгук прив'язується до замовлення
+  // і показується як «Підтверджена покупка». Публікується лише після перевірки менеджером.
+  const reviewLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, message: 'Too many requests' });
+  app.options('/api/site/review-public', cors);
+  app.post('/api/site/review-public', cors, reviewLimiter, async (req, res) => {
+    try {
+      await ready();
+      const b = req.body || {};
+      if (b.website) return res.json({ success: true }); // бот заповнив приховане поле
+      const rating = parseInt(b.rating);
+      const name = String(b.name || '').trim().slice(0, 60);
+      const text = String(b.text || '').trim().slice(0, 1500);
+      const spId = parseInt(b.product);
+      if (!(rating >= 1 && rating <= 5) || !name || text.length < 3 || !spId) return res.status(400).json({ error: 'rating/name/text' });
+      const sp = await pool.query('SELECT id, product_id, data FROM site_products WHERE id = $1 AND published', [spId]);
+      if (!sp.rows.length) return res.status(404).json({ error: 'product' });
+      const size = (sp.rows[0].data.sizes || []).includes(String(b.size)) ? String(b.size) : '';
+      const phoneN = normalizeUaPhone(b.phone || '');
+      const phone = /^\+380\d{9}$/.test(phoneN) ? phoneN : '';
+      let orderId = null;
+      if (phone && sp.rows[0].product_id) {
+        const o = await pool.query(`SELECT o.id FROM orders o JOIN customers c ON c.id = o.customer_id
+          JOIN order_items oi ON oi.order_id = o.id JOIN products p ON p.article = oi.article
+          WHERE c.phone = $1 AND p.id = $2 AND o.status = 'Продажа' ORDER BY o.id DESC LIMIT 1`, [phone, sp.rows[0].product_id]);
+        orderId = o.rows[0]?.id || null;
+      }
+      await pool.query(`INSERT INTO site_reviews (site_product_id, order_id, name, rating, text, size, phone, source) VALUES ($1,$2,$3,$4,$5,$6,$7,'site')`,
+        [spId, orderId, name, rating, text, size, phone]);
+      res.json({ success: true });
+    } catch (err) { console.error('[site review]', err.message); res.status(500).json({ error: 'db' }); }
   });
 
   // ---------- Відгуки: посилання для покупця → форма → модерація ----------

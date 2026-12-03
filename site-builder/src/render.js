@@ -40,6 +40,7 @@ const ICON = {
   ruler: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 15 12-12 6 6L9 21z"/><path d="m7 11 2 2M10 8l2 2M13 5l2 2"/></svg>',
   chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
   zoom: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
 };
 
 function picture(urls, alt, { sizes = '(max-width: 720px) 50vw, 25vw', eager = false, cls = '' } = {}) {
@@ -135,12 +136,12 @@ function layout(lang, ctx, page) {
   const gtag = cfg.gtagId ? `<script async src="https://www.googletagmanager.com/gtag/js?id=${cfg.gtagId}"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${cfg.gtagId}');</script>` : '';
   const pixel = cfg.metaPixelId ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${cfg.metaPixelId}');fbq('track','PageView');</script>` : '';
   const shopCfg = {
-    lang, endpoint: cfg.orderEndpoint, np: cfg.crmUrl ? cfg.crmUrl + '/api/site/np' : '', cur: t.currency, home: u(lang, '/'), checkout: u(lang, '/oformlennya/'),
+    lang, endpoint: cfg.orderEndpoint, np: cfg.crmUrl ? cfg.crmUrl + '/api/site/np' : '', review: cfg.crmUrl ? cfg.crmUrl + '/api/site/review-public' : '', cur: t.currency, home: u(lang, '/'), checkout: u(lang, '/oformlennya/'),
     s: { added: t.added, chooseSize: t.chooseSize, cartEmpty: t.cartEmpty, remove: t.remove, total: t.total,
       sending: t.sending, orderError: t.orderError, required: t.required, phoneInvalid: t.phoneInvalid,
       thanksTitle: t.thanksTitle, thanksText: t.thanksText, searchEmpty: t.searchEmpty, soldOutSize: t.soldOutSize,
       inStock: t.inStock, outOfStock: t.outOfStock, lastItems: t.lastItems, nothingFound: t.nothingFound,
-      color: t.color, size: t.size, all: t.all, askCopied: t.askCopied, products: [t.products(1), t.products(2), t.products(5)] },
+      color: t.color, size: t.size, all: t.all, askCopied: t.askCopied, rvThanks: t.rvThanks, rvError: t.rvError, rvChooseRating: t.rvChooseRating, products: [t.products(1), t.products(2), t.products(5)] },
   };
 
   return `<!DOCTYPE html>
@@ -439,20 +440,49 @@ function product(lang, ctx, p) {
   const related = catalog.products.filter((x) => x.id !== p.id && inStock(x))
     .sort((a, b) => (b.category === p.category) - (a.category === p.category)).slice(0, 4);
 
+  const nPh = c0.photos.length;
+  const reviews = p.reviews || [];
+  const rCount = reviews.length;
+  const rAvg = rCount ? reviews.reduce((a, r) => a + r.rating, 0) / rCount : 0;
+  const dist = [5, 4, 3, 2, 1].map((n) => [n, reviews.filter((r) => r.rating === n).length]);
+  const fmtD = (d) => esc(String(d).split('-').reverse().join('.'));
+  const canReview = !!cfg.crmUrl;
+  const reviewsBlock = `
+  <section class="section pp-reviews" id="reviews" aria-labelledby="reviews-h">
+    <h2 class="sec-h" id="reviews-h">${t.reviews}${rCount ? ` <span class="muted">${rCount}</span>` : ''}</h2>
+    <div class="rv-layout">
+      <div class="rv-summary">
+        ${rCount ? `<p class="rv-avg">${rAvg.toFixed(1)}</p>${stars(rAvg)}<p class="muted small">${t.basedOn(rCount)}</p>
+        <ul class="rv-dist">${dist.map(([n, k]) => `<li><span>${n}★</span><span class="rv-bar"><i style="width:${Math.round((k / rCount) * 100)}%"></i></span><span class="muted">${k}</span></li>`).join('')}</ul>`
+        : `<p class="rv-empty-h">${t.noReviews}</p><p class="muted">${t.noReviewsText}</p>`}
+        ${canReview ? `<button class="btn btn-ghost btn-block" type="button" data-open="review">${t.writeReview}</button>` : ''}
+      </div>
+      ${rCount ? `<ul class="reviews" data-reviews>${reviews.map((rv, i) => `<li${i >= 5 ? ' hidden' : ''}>
+        <div class="rv-head"><strong>${esc(rv.name)}</strong>${rv.verified ? `<span class="rv-verified">${ICON.check}${t.verified}</span>` : ''}<time datetime="${esc(rv.date)}">${fmtD(rv.date)}</time></div>
+        <p class="rv-meta">${stars(rv.rating)}${rv.size ? `<span class="muted">${t.size}: ${esc(rv.size)}</span>` : ''}</p>
+        <p>${esc(rv.text)}</p></li>`).join('')}</ul>` : ''}
+    </div>
+    ${rCount > 5 ? `<button class="btn btn-ghost rv-more" type="button" data-more-reviews>${t.showMore}</button>` : ''}
+  </section>`;
+
   const body = `
 <div class="wrap">
   ${breadcrumbs(lang, crumbs)}
   <div class="pp" data-product>
     <div class="pp-gallery">
-      <ul class="g-track" data-track>${slides}</ul>
-      <button class="g-zoom icon-btn" type="button" data-zoom aria-label="${t.zoom}">${ICON.zoom}</button>
-      <ol class="g-dots" data-dots aria-hidden="true">${c0.photos.map((_, i) => `<li${i === 0 ? ' class="on"' : ''}></li>`).join('')}</ol>
       <ul class="g-thumbs" data-thumbs>${thumbs}</ul>
+      <div class="g-main">
+        <ul class="g-track" data-track>${slides}</ul>
+        <button class="g-zoom icon-btn" type="button" data-zoom aria-label="${t.zoom}">${ICON.zoom}</button>
+        ${nPh > 1 ? `<button class="g-nav g-prev icon-btn" type="button" data-step="-1" aria-label="${t.prev}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button class="g-nav g-next icon-btn" type="button" data-step="1" aria-label="${t.next}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>` : ''}
+        <p class="g-count" data-count${nPh > 1 ? '' : ' hidden'}>1 / ${nPh}</p>
+      </div>
+      <ol class="g-dots" data-dots aria-hidden="true">${c0.photos.map((_, i) => `<li${i === 0 ? ' class="on"' : ''}></li>`).join('')}</ol>
     </div>
     <div class="pp-info">
       ${badge ? `<span class="badge badge-${badge}">${t.badge[badge]}</span>` : ''}
       <h1 class="pp-title">${esc(name)}</h1>
-      <p class="pp-sku muted">${t.article}: ${esc(p.article)}${p.rating && p.rating.count ? ` <a class="pp-rating" href="#reviews">${stars(p.rating.avg)}<span>${p.rating.avg.toFixed(1)} · ${t.reviewsCount(p.rating.count)}</span></a>` : ''}</p>
+      <p class="pp-sku muted"><span>${t.article}: ${esc(p.article)}</span>${rCount ? `<a class="pp-rating" href="#reviews">${stars(rAvg)}<span>${rAvg.toFixed(1)} · ${t.reviewsCount(rCount)}</span></a>` : canReview ? `<a class="pp-rating" href="#reviews"><span>${t.writeReview}</span></a>` : ''}</p>
       <p class="pp-price">${price(lang, p, 'price-lg')}</p>
       <form class="pp-form" data-buy>
         <fieldset class="opt-group"><legend>${t.color}: <strong data-color-name>${esc(c0.name[lang])}</strong></legend><div class="color-opts">${colorBtns}</div></fieldset>
@@ -471,24 +501,42 @@ function product(lang, ctx, p) {
       </ul>
       <div class="pp-ask">
         <p>${ICON.chat}<span>${t.askTitle}</span></p>
-        <div class="pp-ask-btns"><a class="btn btn-ghost" href="${cfg.viber}" data-ask>Viber</a><a class="btn btn-ghost" href="${cfg.telegram}" data-ask target="_blank" rel="noopener">Telegram</a></div>
+        <div class="pp-ask-btns">${cfg.viber ? `<a class="btn btn-ghost" href="${esc(cfg.viber)}" data-ask>Viber</a>` : ''}${cfg.telegram ? `<a class="btn btn-ghost" href="${esc(cfg.telegram)}" data-ask target="_blank" rel="noopener">Telegram</a>` : ''}</div>
       </div>
       ${chips(lang, t.inCollections, [
         ...(cat ? [{ name: cat.name[lang], path: `/${cat.slug}/` }] : []),
         ...(ctx.landings || []).filter((lp) => !lp.meta.sizePage && lp.products.includes(p)).map((lp) => landingLink(lang, lp)),
       ])}
-      <div class="pp-details">
-        <details open><summary>${t.description}</summary><div class="prose">${p.description[lang]}</div></details>
-        ${specs ? `<details open><summary>${t.specs}</summary><dl class="specs">${specs}<div><dt>${t.article}</dt><dd>${esc(p.article)}</dd></div></dl></details>` : ''}
-        ${sizeTable ? `<details><summary>${t.sizeTable}</summary>${sizeTable}</details>` : ''}
-        <details><summary>${t.delivery}</summary><div class="prose">${t.deliveryText(cfg)}</div></details>
-        ${(p.reviews || []).length ? `<details open id="reviews"><summary>${t.reviews} (${p.reviews.length})</summary><ul class="reviews">${p.reviews.map((rv) => `<li><p class="rv-head">${stars(rv.rating)}<strong>${esc(rv.name)}</strong><time datetime="${esc(rv.date)}">${esc(rv.date.split('-').reverse().join('.'))}</time></p>${rv.size ? `<p class="muted small">${t.size}: ${esc(rv.size)}</p>` : ''}<p>${esc(rv.text)}</p></li>`).join('')}</ul></details>` : ''}
-      </div>
     </div>
   </div>
+
+  <div class="pp-more">
+    <section class="pp-about">
+      <h2 class="pp-h">${t.description}</h2>
+      <div class="prose">${p.description[lang]}</div>
+      ${specs ? `<h3 class="pp-h3">${t.specs}</h3><dl class="specs">${specs}<div><dt>${t.article}</dt><dd>${esc(p.article)}</dd></div></dl>` : ''}
+    </section>
+    <section class="pp-sizes">
+      ${sizeTable ? `<h2 class="pp-h">${t.sizeSection}</h2>${sizeTable}` : ''}
+      <details class="pp-delivery"><summary>${t.delivery}</summary><div class="prose">${t.deliveryText(cfg)}</div></details>
+    </section>
+  </div>
+  ${reviewsBlock}
   ${related.length ? `<section class="section related"><h2 class="sec-h">${t.related}</h2>${grid(lang, ctx, related)}</section>` : ''}
   <section class="section related" data-recent hidden><h2 class="sec-h">${t.recent}</h2><div class="grid" data-recent-grid></div></section>
 </div>
+${canReview ? `<dialog class="modal" id="review" aria-labelledby="review-h"><div class="modal-head"><h2 id="review-h">${t.writeReview}</h2><button class="icon-btn" type="button" data-close aria-label="${t.close}">${ICON.close}</button></div>
+  <p class="quick-item">${esc(name)}</p>
+  <form class="form" data-review novalidate>
+    <fieldset class="rv-stars-in"><legend>${t.rvYourRating}</legend><div>${[5, 4, 3, 2, 1].map((n) => `<input type="radio" name="rating" id="rv${n}" value="${n}"><label for="rv${n}" title="${n}">★</label>`).join('')}</div><p class="opt-hint" data-rating-hint role="alert"></p></fieldset>
+    <label class="field"><span>${t.name}</span><input name="name" autocomplete="given-name" required maxlength="60"></label>
+    <label class="field"><span>${t.rvSize}</span><select name="size"><option value="">${t.rvSizeAny}</option>${p.sizes.map((s) => `<option>${esc(s)}</option>`).join('')}</select></label>
+    <label class="field"><span>${t.rvText}</span><textarea name="text" rows="4" required maxlength="1500" placeholder="${t.rvTextPh}"></textarea></label>
+    <label class="field"><span>${t.rvPhone}</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="0XX XXX XX XX"><small class="muted">${t.rvPhoneHint}</small></label>
+    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button class="btn btn-primary btn-block" type="submit">${t.rvSend}</button>
+  </form>
+</dialog>` : ''}
 <div class="buybar" data-buybar><div class="buybar-in"><span>${price(lang, p)}</span><button class="btn btn-primary" type="button" data-buybar-btn${avail.length ? '' : ' disabled'}>${t.addToCart}</button></div></div>
 
 <dialog class="zoom" id="zoom" aria-label="${t.zoom}"><button class="icon-btn zoom-close" type="button" data-close aria-label="${t.close}">${ICON.close}</button><ul class="zoom-track" data-zoom-track></ul><button class="icon-btn zoom-nav zoom-prev" type="button" data-zoom-step="-1" aria-label="←"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button class="icon-btn zoom-nav zoom-next" type="button" data-zoom-step="1" aria-label="→"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><p class="zoom-count" data-zoom-count></p></dialog>
