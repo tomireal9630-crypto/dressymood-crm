@@ -54,6 +54,12 @@ function merchantFeed(cfg, catalog, lang) {
     const sale = p.old_price && p.old_price > p.price;
     const material = (p.tags || []).map((tg) => TAG_MATERIAL[tg]?.[lang]).filter(Boolean).join('/');
     const plus = /розмір|размер/i.test(p.name[lang]) ? '' : (lang === 'uk' ? ' великих розмірів' : ' больших размеров');
+    // Характеристики → «ключові особливості» і таблиця характеристик у Google Shopping
+    const sp = (p.specs || []).filter((s) => s.k?.[lang] && s.v?.[lang]).slice(0, 10);
+    const specs = [
+      ...sp.map((s) => `<g:product_highlight>${x(`${s.k[lang]}: ${s.v[lang]}`.slice(0, 150))}</g:product_highlight>`),
+      ...sp.map((s) => `<g:product_detail><g:section_name>${lang === 'uk' ? 'Загальне' : 'Общее'}</g:section_name><g:attribute_name>${x(s.k[lang].slice(0, 140))}</g:attribute_name><g:attribute_value>${x(s.v[lang].slice(0, 1000))}</g:attribute_value></g:product_detail>`),
+    ].join('\n');
     for (const c of p.colors) {
       const imgs = c.photos.map((_, i) => cfg.siteUrl + photoUrls(p, c, i).jpg);
       for (const s of p.sizes) {
@@ -79,6 +85,7 @@ ${sale ? `<g:sale_price>${p.price.toFixed(2)} ${cfg.currency}</g:sale_price>` : 
 <g:color>${x(c.name[lang])}</g:color>
 <g:size>${x(s)}</g:size>
 ${material ? `<g:material>${x(material)}</g:material>` : ''}
+${specs}
 ${p.gender === 'female' ? '<g:size_type>plus</g:size_type>' : ''}
 <g:custom_label_0>${x(p.category)}</g:custom_label_0>
 <g:custom_label_1>${p.price < 1000 ? 'do-1000' : p.price < 1400 ? '1000-1400' : 'vid-1400'}</g:custom_label_1>

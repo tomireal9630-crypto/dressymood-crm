@@ -267,6 +267,12 @@ function editProduct(p) {
       <button class="btn sm" id="add-color">+ колір</button>
     </div>
 
+    <div class="sec"><h3>Відео (необов’язково)</h3>
+      <p class="hint">MP4 до 80 МБ, 15–60 секунд, вертикальне. Показується останнім слайдом у галереї — покупцям видно, як сидить річ.</p>
+      ${d.video?.src ? `<div class="row"><span>Завантажено: <a href="${esc(siteBase() + d.video.src)}" target="_blank" rel="noopener">${esc(d.video.src.split('/').pop())}</a> (${esc(d.video.date || '')})</span><button class="btn sm danger" id="video-del">Прибрати відео</button></div>`
+        : `<label class="btn sm">Завантажити відео<input type="file" id="video-up" accept="video/mp4,video/webm" hidden></label> <span class="muted small" id="video-st"></span>`}
+    </div>
+
     <div class="sec"><h3>Наявність</h3>
       ${field('', 'd.stock_mode', F, { type: 'select', options: [['manual', 'Вручну: усе в наявності, крім позначених нижче'], ['crm', 'За складом CRM (кольори й розміри мають збігатися з назвами на складі)']] })}
       <div id="matrix"></div>
@@ -318,6 +324,17 @@ function editProduct(p) {
     $('#add-spec').onclick = () => { collect(); d.specs.push({}); redraw(); };
     $('#add-st').onclick = () => { collect(); d.size_table.rows.push({}); redraw(); };
     $('#add-color').onclick = () => { collect(); d.colors.push({ key: '', name: { uk: '', ru: '' }, hex: '#999999', photos: [] }); redraw(); };
+    if ($('#video-del')) $('#video-del').onclick = () => { collect(); d.video = null; redraw(); };
+    if ($('#video-up')) $('#video-up').addEventListener('change', run(async (e) => {
+      collect();
+      if (!SLUGRE.test(st.slug)) throw new Error('Спершу вкажіть адресу сторінки');
+      const f = e.target.files[0]; if (!f) return;
+      if (f.size > 80 * 1048576) throw new Error('Відео більше 80 МБ — стисніть його');
+      $('#video-st').textContent = 'Завантажую…';
+      d.video = await api('POST', `/api/site/admin/video?slug=${encodeURIComponent(st.slug)}`, undefined, f);
+      redraw();
+      toast('Відео завантажено — не забудьте зберегти товар');
+    }));
     $$('[data-ck="name.uk"]').forEach((el) => el.addEventListener('change', () => { const k = el.closest('[data-color]').querySelector('[data-ck="key"]'); if (!k.value) k.value = slugify(el.value); }));
     $$('[data-color]').forEach((box) => {
       const c = () => d.colors[+box.dataset.color];
@@ -498,6 +515,10 @@ function renderSettings() {
       <div class="grid4">${field('Сервер', 'ftp.host', s)}${field('Логін', 'ftp.user', s)}<label class="f"><span>Пароль</span><input type="password" data-k="ftp.pass" value="${esc(s.ftp.pass)}" autocomplete="new-password"></label>${field('Папка сайту', 'ftp.dir', s)}</div>
       ${field('', 'ftp.secure', s, { type: 'check', text: 'FTPS (шифроване з’єднання)' })}
       <button class="btn" id="ftp-test">Перевірити з’єднання</button>
+    </div>
+    <div class="card"><h2>Сторінка «Про магазин»</h2>
+      <p class="muted small">Порожньо — на сайті стандартний текст (розміри 48–62, заміри до кожної моделі, оплата після огляду, обмін). Свій текст краще: коротко, хто ви, звідки товар, з якого року працюєте. Лише правда — Google і покупці це перевіряють. «## » на початку абзацу — підзаголовок, «- » — пункт списку.</p>
+      ${field('Текст', 'about', s, { type: 'l2area', tall: true })}
     </div>
     <div class="card"><h2>Резерв для замовлень</h2>
       <p class="muted small">Якщо CRM недоступна, сайт збереже замовлення у файл на хостингу і надішле в Telegram.</p>

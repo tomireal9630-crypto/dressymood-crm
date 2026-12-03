@@ -40,6 +40,7 @@ const ICON = {
   ruler: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 15 12-12 6 6L9 21z"/><path d="m7 11 2 2M10 8l2 2M13 5l2 2"/></svg>',
   chat: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>',
   zoom: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>',
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
 };
 
@@ -190,7 +191,7 @@ ${page.body}
   <div class="wrap ftr-in">
     <div class="ftr-brand"><a class="logo" href="${u(lang, '/')}">${esc(cfg.brand)}</a><p>${esc(t.footerAbout)}</p></div>
     <nav class="ftr-col" aria-label="${t.catalog}"><h2>${t.catalog}</h2>${cats.map((c) => `<a href="${u(lang, `/${c.slug}/`)}">${esc(c.name[lang])}</a>`).join('')}<a href="${u(lang, '/katalog/')}">${t.all}</a>${(ctx.landings || []).filter((lp) => !lp.meta.sizePage).map((lp) => `<a href="${u(lang, `/${lp.meta.slug}/`)}">${esc(lp.meta.name[lang])}</a>`).join('')}</nav>
-    <nav class="ftr-col" aria-label="${t.infoPages}"><h2>${t.infoPages}</h2><a href="${u(lang, '/statti/')}">${t.articles}</a>${ctx.infoPages.map((ip) => `<a href="${u(lang, `/${ip.slug}/`)}">${esc(ip.title[lang])}</a>`).join('')}</nav>
+    <nav class="ftr-col" aria-label="${t.infoPages}"><h2>${t.infoPages}</h2><a href="${u(lang, '/statti/')}">${t.articles}</a>${ctx.infoPages.map((ip) => `<a href="${u(lang, `/${ip.slug}/`)}">${esc((ip.nav || ip.title)[lang])}</a>`).join('')}</nav>
     <div class="ftr-col"><h2>${t.contacts}</h2><a href="tel:${cfg.phoneHref}">${esc(cfg.phone)}</a>${[[cfg.viber, 'Viber'], [cfg.telegram, 'Telegram'], [cfg.instagram, 'Instagram']].filter((x) => x[0]).map((x) => `<a href="${esc(x[0])}">${x[1]}</a>`).join('')}<span class="muted">${esc(cfg.workHours[lang])}</span></div>
   </div>
   <div class="wrap ftr-bottom"><span>© ${new Date().getFullYear()} ${esc(cfg.brand)}</span><a href="${u(other, path)}" hreflang="${other}">${other === 'ru' ? 'Русская версия' : 'Українська версія'}</a></div>
@@ -208,7 +209,7 @@ ${page.body}
 <dialog class="sheet sheet-left" id="menu" aria-label="${t.menu}">
   <div class="sheet-head"><a class="logo" href="${u(lang, '/')}">${esc(cfg.brand)}</a><button class="icon-btn" type="button" data-close aria-label="${t.close}">${ICON.close}</button></div>
   <nav class="sheet-body menu-list">${navLinks}<a href="${u(lang, '/katalog/')}">${t.all}</a></nav>
-  <div class="sheet-foot menu-foot">${ctx.infoPages.map((ip) => `<a href="${u(lang, `/${ip.slug}/`)}">${esc(ip.title[lang])}</a>`).join('')}<a href="tel:${cfg.phoneHref}">${esc(cfg.phone)}</a></div>
+  <div class="sheet-foot menu-foot">${ctx.infoPages.map((ip) => `<a href="${u(lang, `/${ip.slug}/`)}">${esc((ip.nav || ip.title)[lang])}</a>`).join('')}<a href="tel:${cfg.phoneHref}">${esc(cfg.phone)}</a></div>
 </dialog>
 <div class="toast" role="status" aria-live="polite" data-toast hidden></div>
 <script>window.SHOP=${JSON.stringify(shopCfg).replace(/</g, '\\u003c')}</script>
@@ -424,10 +425,13 @@ function product(lang, ctx, p) {
     id: p.id, article: p.article, slug: p.slug, name: p.name, price: p.price,
     url: u(lang, path),
     colors: p.colors.map((c) => ({ key: c.key, name: c.name[lang], names: c.name, hex: c.hex, photos: c.photos.map((_, i) => photoUrls(p, c, i)) })),
-    sizes: p.sizes, stock: p.stock,
+    sizes: p.sizes, stock: p.stock, video: p.video ? p.video.src : '',
   };
 
   const slides = c0.photos.map((_, i) => `<li class="g-slide">${picture(photoUrls(p, c0, i), `${name} — ${c0.name[lang]}, ${lang === 'uk' ? 'фото' : 'фото'} ${i + 1}`, { sizes: '(max-width: 900px) 100vw, 55vw', eager: i === 0 })}</li>`).join('');
+  // Відео товару — останнім слайдом галереї (для кожного кольору)
+  const vSlide = p.video ? `<li class="g-slide g-video"><video src="${esc(p.video.src)}" controls playsinline preload="none" poster="${photoUrls(p, c0, 0).w960}" aria-label="${esc(name)} — ${t.video}"></video></li>` : '';
+  const vThumb = p.video ? `<li><button type="button" data-goto="${c0.photos.length}" aria-label="${t.video}" class="g-vthumb"><img src="${photoUrls(p, c0, 0).w480}" alt="" width="96" height="120" loading="lazy"><span>${ICON.play}</span></button></li>` : '';
   const thumbs = c0.photos.map((_, i) => `<li><button type="button" data-goto="${i}"${i === 0 ? ' aria-current="true"' : ''} aria-label="${i + 1}"><img src="${photoUrls(p, c0, i).w480}" alt="" width="96" height="120" loading="lazy"></button></li>`).join('');
 
   const colorBtns = p.colors.map((c, i) => `<label class="color-opt" title="${esc(c.name[lang])}"><input type="radio" name="color" value="${c.key}"${i === 0 ? ' checked' : ''}><span style="--sw:${c.hex}"></span><span class="sr">${esc(c.name[lang])}</span></label>`).join('');
@@ -440,7 +444,7 @@ function product(lang, ctx, p) {
   const related = catalog.products.filter((x) => x.id !== p.id && inStock(x))
     .sort((a, b) => (b.category === p.category) - (a.category === p.category)).slice(0, 4);
 
-  const nPh = c0.photos.length;
+  const nPh = c0.photos.length + (p.video ? 1 : 0);
   const reviews = p.reviews || [];
   const rCount = reviews.length;
   const rAvg = rCount ? reviews.reduce((a, r) => a + r.rating, 0) / rCount : 0;
@@ -470,14 +474,14 @@ function product(lang, ctx, p) {
   ${breadcrumbs(lang, crumbs)}
   <div class="pp" data-product>
     <div class="pp-gallery">
-      <ul class="g-thumbs" data-thumbs>${thumbs}</ul>
+      <ul class="g-thumbs" data-thumbs>${thumbs}${vThumb}</ul>
       <div class="g-main">
-        <ul class="g-track" data-track>${slides}</ul>
+        <ul class="g-track" data-track>${slides}${vSlide}</ul>
         <button class="g-zoom icon-btn" type="button" data-zoom aria-label="${t.zoom}">${ICON.zoom}</button>
         ${nPh > 1 ? `<button class="g-nav g-prev icon-btn" type="button" data-step="-1" aria-label="${t.prev}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button class="g-nav g-next icon-btn" type="button" data-step="1" aria-label="${t.next}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>` : ''}
         <p class="g-count" data-count${nPh > 1 ? '' : ' hidden'}>1 / ${nPh}</p>
       </div>
-      <ol class="g-dots" data-dots aria-hidden="true">${c0.photos.map((_, i) => `<li${i === 0 ? ' class="on"' : ''}></li>`).join('')}</ol>
+      <ol class="g-dots" data-dots aria-hidden="true">${Array.from({ length: nPh }, (_, i) => `<li${i === 0 ? ' class="on"' : ''}></li>`).join('')}</ol>
     </div>
     <div class="pp-info">
       ${badge ? `<span class="badge badge-${badge}">${t.badge[badge]}</span>` : ''}
@@ -518,6 +522,7 @@ function product(lang, ctx, p) {
     </section>
     <section class="pp-sizes">
       ${sizeTable ? `<h2 class="pp-h">${t.sizeSection}</h2>${sizeTable}` : ''}
+      <a class="size-guide-link" href="${u(lang, '/tablytsya-rozmiriv/')}">${t.sizeGuideLink}</a>
       <details class="pp-delivery"><summary>${t.delivery}</summary><div class="prose">${t.deliveryText(cfg)}</div></details>
     </section>
   </div>
@@ -540,7 +545,7 @@ ${canReview ? `<dialog class="modal" id="review" aria-labelledby="review-h"><div
 <div class="buybar" data-buybar><div class="buybar-in"><span>${price(lang, p)}</span><button class="btn btn-primary" type="button" data-buybar-btn${avail.length ? '' : ' disabled'}>${t.addToCart}</button></div></div>
 
 <dialog class="zoom" id="zoom" aria-label="${t.zoom}"><button class="icon-btn zoom-close" type="button" data-close aria-label="${t.close}">${ICON.close}</button><ul class="zoom-track" data-zoom-track></ul><button class="icon-btn zoom-nav zoom-prev" type="button" data-zoom-step="-1" aria-label="←"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button class="icon-btn zoom-nav zoom-next" type="button" data-zoom-step="1" aria-label="→"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button><p class="zoom-count" data-zoom-count></p></dialog>
-<dialog class="modal" id="sizes" aria-labelledby="sizes-h"><div class="modal-head"><h2 id="sizes-h">${t.sizeTable}</h2><button class="icon-btn" type="button" data-close aria-label="${t.close}">${ICON.close}</button></div>${sizeTable}<p class="pp-help">${ICON.chat}<span>${t.sizeHelp} <a href="${cfg.viber}">Viber</a> · <a href="${cfg.telegram}">Telegram</a></span></p></dialog>
+<dialog class="modal" id="sizes" aria-labelledby="sizes-h"><div class="modal-head"><h2 id="sizes-h">${t.sizeTable}</h2><button class="icon-btn" type="button" data-close aria-label="${t.close}">${ICON.close}</button></div>${sizeTable}<p><a class="size-guide-link" href="${u(lang, '/tablytsya-rozmiriv/')}">${t.sizeGuideLink}</a></p><p class="pp-help">${ICON.chat}<span>${t.sizeHelp} <a href="${cfg.viber}">Viber</a> · <a href="${cfg.telegram}">Telegram</a></span></p></dialog>
 <dialog class="modal" id="quick" aria-labelledby="quick-h"><div class="modal-head"><h2 id="quick-h">${t.quickOrder}</h2><button class="icon-btn" type="button" data-close aria-label="${t.close}">${ICON.close}</button></div>
   <p class="muted">${t.quickOrderText}</p>
   <p class="quick-item" data-quick-item></p>
@@ -561,7 +566,9 @@ ${canReview ? `<dialog class="modal" id="review" aria-labelledby="review-h"><div
     const qty = p.stock?.[c.key]?.[s] ?? 0;
     variants.push({
       '@type': 'Product', sku: `${p.article}-${c.key}-${s}`, name: `${name}, ${c.name[lang]}, ${s}`,
-      image: c.photos.map((_, i) => cfg.siteUrl + photoUrls(p, c, i).jpg), color: c.name[lang], size: s,
+      image: c.photos.map((_, i) => cfg.siteUrl + photoUrls(p, c, i).jpg), color: c.name[lang],
+      // Група розмірів «plus» — Google показує товар у пошуку «великі розміри»
+      size: { '@type': 'SizeSpecification', name: s, ...(p.gender === 'female' ? { sizeGroup: 'https://schema.org/WearableSizeGroupPlus' } : {}) },
       offers: {
         '@type': 'Offer', url: `${url}?color=${c.key}&size=${encodeURIComponent(s)}`,
         price: p.price.toFixed(2), priceCurrency: cfg.currency, itemCondition: 'https://schema.org/NewCondition',
@@ -576,6 +583,7 @@ ${canReview ? `<dialog class="modal" id="review" aria-labelledby="review-h"><div
     variesBy: ['https://schema.org/color', 'https://schema.org/size'],
     audience: { '@type': 'PeopleAudience', suggestedGender: p.gender === 'male' ? 'male' : 'female', suggestedMinAge: 13 },
     image: cfg.siteUrl + photoUrls(p, c0, 0).jpg, hasVariant: variants,
+    ...(p.video ? { subjectOf: { '@type': 'VideoObject', name: `${name} — ${t.video}`, description: clip(stripTags(p.description[lang]) || name, 300), thumbnailUrl: cfg.siteUrl + photoUrls(p, c0, 0).jpg, contentUrl: cfg.siteUrl + p.video.src, uploadDate: p.video.date || new Date().toISOString().slice(0, 10) } } : {}),
     ...(p.rating && p.rating.count ? {
       aggregateRating: { '@type': 'AggregateRating', ratingValue: p.rating.avg.toFixed(1), reviewCount: p.rating.count, bestRating: 5, worstRating: 1 },
       review: (p.reviews || []).slice(0, 10).map((rv) => ({ '@type': 'Review', author: { '@type': 'Person', name: rv.name }, datePublished: rv.date, reviewBody: rv.text, reviewRating: { '@type': 'Rating', ratingValue: rv.rating, bestRating: 5 } })),
@@ -639,9 +647,12 @@ function search(lang, ctx) {
 
 // ---------- Інформаційна ----------
 function info(lang, ctx, ip) {
-  const crumbs = [{ name: ip.title[lang], path: `/${ip.slug}/` }];
-  const body = `<div class="wrap narrow">${breadcrumbs(lang, crumbs)}<h1 class="page-h">${esc(ip.title[lang])}</h1><div class="prose">${ip.body[lang]}</div></div>`;
-  return layout(lang, ctx, { path: `/${ip.slug}/`, title: `${ip.title[lang]} | ${ctx.cfg.brand}`, desc: ip.desc[lang], jsonld: [breadcrumbsLd(lang, ctx.cfg, crumbs)], body });
+  const crumbs = [{ name: (ip.nav || ip.title)[lang], path: `/${ip.slug}/` }];
+  const { cfg } = ctx;
+  const body = `<div class="wrap narrow">${breadcrumbs(lang, crumbs)}<h1 class="page-h">${esc((ip.h1 || ip.title)[lang])}</h1><div class="prose">${linkify(lang, ip.body[lang])}</div></div>`;
+  const ld = ip.ld ? [{ '@context': 'https://schema.org', '@type': ip.ld, name: ip.title[lang], url: cfg.siteUrl + u(lang, `/${ip.slug}/`), inLanguage: T[lang].htmlLang,
+    mainEntity: { '@type': 'OnlineStore', name: cfg.brand, url: cfg.siteUrl + '/', telephone: cfg.phoneHref } }] : [];
+  return layout(lang, ctx, { path: `/${ip.slug}/`, title: `${ip.title[lang]} | ${cfg.brand}`, desc: ip.desc[lang], jsonld: [breadcrumbsLd(lang, cfg, crumbs), ...ld], body });
 }
 
 function notFound(lang, ctx) {

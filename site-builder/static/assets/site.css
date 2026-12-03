@@ -211,7 +211,7 @@ fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .g-track::-webkit-scrollbar { display: none; }
 .g-slide { flex: 0 0 100%; scroll-snap-align: start; }
 .g-slide img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
-.g-count { position: absolute; left: 12px; bottom: 12px; margin: 0; padding: 3px 10px; font-size: 13px; background: rgba(255,255,255,.92); color: var(--ink); font-variant-numeric: tabular-nums; }
+.g-count { position: absolute; left: 12px; top: 12px; margin: 0; padding: 3px 10px; font-size: 13px; background: rgba(255,255,255,.92); color: var(--ink); font-variant-numeric: tabular-nums; }
 .g-nav { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,.92); display: none; }
 .g-nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .g-prev { left: 12px; } .g-next { right: 12px; }
@@ -485,3 +485,12 @@ dialog::backdrop { background: rgba(20,20,20,.42); }
 .stars span { color: var(--line); }
 .pp-rating { display: inline-flex; gap: 8px; align-items: center; text-decoration: none; color: var(--text); }
 .pp-rating span:not(.stars) { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Відео товару в галереї */
+.g-video video { width: 100%; aspect-ratio: 4 / 5; object-fit: contain; display: block; background: #000; }
+.g-vthumb { position: relative; }
+.g-vthumb span { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.25); }
+.g-vthumb svg { width: 28px; height: 28px; fill: #fff; }
+.size-guide-link { display: inline-block; margin-top: 10px; font-size: 15px; text-underline-offset: 3px; }
+.prose ul { list-style: disc; padding-left: 1.3em; display: grid; gap: 8px; margin: 0 0 18px; }
+.prose ul li::marker { color: var(--muted); }

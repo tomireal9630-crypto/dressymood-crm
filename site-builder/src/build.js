@@ -61,7 +61,7 @@ async function buildSite({ catalog, articles = [], cfg: cfgOverride = {}, outDir
   skipped.push(...noCat.map((p) => p.article));
   catalog.products = catalog.products.filter((p) => !noCat.includes(p));
   catalog.categories = catalog.categories.filter((c) => catalog.products.some((p) => p.category === c.id));
-  const infoPages = infoPagesFor(cfg);
+  const infoPages = infoPagesFor(cfg, catalog);
   const landings = buildLandingPages(catalog, cfg);
   validate(catalog, infoPages, landings, articles);
 

@@ -142,9 +142,10 @@
     function renderGallery(c) {
       track$.innerHTML = c.photos.map(function (ph, i) {
         return '<li class="g-slide"><img src="' + ph.w480 + '" srcset="' + ph.w480 + ' 480w, ' + ph.w960 + ' 960w" sizes="(max-width: 900px) 100vw, 55vw" alt="' + escH(P.name[S.lang] + ' — ' + c.name + ', фото ' + (i + 1)) + '" width="960" height="1200"' + (i ? ' loading="lazy"' : '') + '></li>';
-      }).join('');
-      thumbs.innerHTML = c.photos.map(function (ph, i) { return '<li><button type="button" data-goto="' + i + '"' + (i ? '' : ' aria-current="true"') + ' aria-label="' + (i + 1) + '"><img src="' + ph.w480 + '" alt="" width="96" height="120"></button></li>'; }).join('');
-      dots.innerHTML = c.photos.map(function (_, i) { return '<li' + (i ? '' : ' class="on"') + '></li>'; }).join('');
+      }).join('') + (P.video ? '<li class="g-slide g-video"><video src="' + escH(P.video) + '" controls playsinline preload="none" poster="' + c.photos[0].w960 + '"></video></li>' : '');
+      thumbs.innerHTML = c.photos.map(function (ph, i) { return '<li><button type="button" data-goto="' + i + '"' + (i ? '' : ' aria-current="true"') + ' aria-label="' + (i + 1) + '"><img src="' + ph.w480 + '" alt="" width="96" height="120"></button></li>'; }).join('')
+        + (P.video ? '<li><button type="button" data-goto="' + c.photos.length + '" class="g-vthumb" aria-label="video"><img src="' + c.photos[0].w480 + '" alt="" width="96" height="120"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></span></button></li>' : '');
+      dots.innerHTML = c.photos.concat(P.video ? [0] : []).map(function (_, i) { return '<li' + (i ? '' : ' class="on"') + '></li>'; }).join('');
       track$.scrollLeft = 0;
       if (typeof gSync === 'function') gSync();
     }
@@ -193,9 +194,11 @@
     // Галерея: точки, мініатюри, лічильник і стрілки стежать за прокруткою
     var countEl = $('[data-count]'), navs = $$('[data-step]');
     var gIdx = function () { return Math.round(track$.scrollLeft / (track$.clientWidth || 1)); };
-    var gLen = function () { return colorOf().photos.length; };
+    var gLen = function () { return colorOf().photos.length + (P.video ? 1 : 0); };
     function gSync() {
       var i = gIdx(), n = gLen();
+      // відео на паузу, коли гортають на фото
+      var v = track$.querySelector('video'); if (v && i < n - 1 && !v.paused) v.pause();
       $$('li', dots).forEach(function (d, k) { d.classList.toggle('on', k === i); });
       $$('button', thumbs).forEach(function (b, k) {
         if (k === i) { b.setAttribute('aria-current', 'true'); if (b.scrollIntoView && thumbs.scrollHeight > thumbs.clientHeight) b.scrollIntoView({ block: 'nearest' }); }
@@ -263,8 +266,8 @@
     zd.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') zt.scrollTo({ left: zt.clientWidth * (zoomIdx() + (e.key === 'ArrowRight' ? 1 : -1)), behavior: 'smooth' });
     });
-    $('[data-zoom]').addEventListener('click', function () { openZoom(Math.round(track$.scrollLeft / track$.clientWidth)); });
-    track$.addEventListener('click', function (e) { var li = e.target.closest('.g-slide'); if (li) openZoom($$('.g-slide', track$).indexOf(li)); });
+    $('[data-zoom]').addEventListener('click', function () { openZoom(Math.min(gIdx(), colorOf().photos.length - 1)); });
+    track$.addEventListener('click', function (e) { var li = e.target.closest('.g-slide'); if (li && !li.classList.contains('g-video')) openZoom($$('.g-slide', track$).indexOf(li)); });
 
     // «Запитати»: Viber/Telegram не вміють вставити текст у чат — копіюємо посилання з артикулом
     $$('[data-ask]').forEach(function (a) {

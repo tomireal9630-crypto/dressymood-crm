@@ -58,7 +58,7 @@ module.exports = function registerSite(app, deps) {
   // ---------- Налаштування ----------
   const SETTINGS_DEFAULTS = {
     domain: '', brand: '', phone: '', viber: '', telegram: '', instagram: '', email: '',
-    returnDays: 14, apiKey: '', autoPublish: true,
+    returnDays: 14, apiKey: '', autoPublish: true, about: { uk: '', ru: '' },
     ftp: { host: '', user: '', pass: '', dir: '/', secure: false },
     tgToken: '', tgChat: '',
   };
@@ -154,6 +154,7 @@ module.exports = function registerSite(app, deps) {
         size_table: d.size_table?.rows?.length ? d.size_table : undefined,
         sizes, colors, stock, tags: d.tags || [],
         seo_title: d.seo_title?.uk ? d.seo_title : undefined, seo_desc: d.seo_desc?.uk ? d.seo_desc : undefined,
+        video: d.video?.src ? d.video : undefined,
         reviews: rv, rating: rv.length ? { avg: rv.reduce((a, x) => a + x.rating, 0) / rv.length, count: rv.length } : undefined,
       };
     });
@@ -381,6 +382,7 @@ ${items.length > 1 ? `<label>Товар</label><select name="sp">${items.map((i)
     for (const k of ['domain', 'brand', 'phone', 'viber', 'telegram', 'instagram', 'email', 'tgToken', 'tgChat']) if (b[k] !== undefined) next[k] = String(b[k]).trim();
     if (b.returnDays !== undefined) next.returnDays = Math.max(14, parseInt(b.returnDays) || 14);
     if (b.autoPublish !== undefined) next.autoPublish = !!b.autoPublish;
+    if (b.about) next.about = { uk: String(b.about.uk || '').slice(0, 6000), ru: String(b.about.ru || '').slice(0, 6000) };
     if (b.ftp) {
       next.ftp = { ...cur.ftp, host: String(b.ftp.host ?? cur.ftp.host).trim(), user: String(b.ftp.user ?? cur.ftp.user).trim(),
         dir: String(b.ftp.dir ?? cur.ftp.dir).trim() || '/', secure: !!b.ftp.secure };
@@ -426,6 +428,8 @@ ${items.length > 1 ? `<label>Товар</label><select name="sp">${items.map((i)
       stock_mode: b.stock_mode === 'crm' ? 'crm' : 'manual',
       unavailable: (Array.isArray(b.unavailable) ? b.unavailable : []).map((x) => str(x, 80)).slice(0, 300),
       seo_title: lang2(b.seo_title, 120), seo_desc: lang2(b.seo_desc, 200),
+      video: b.video && /^\/img\/v\/[a-z0-9-]+\/[a-f0-9]+\.(mp4|webm)$/.test(b.video.src || '')
+        ? { src: b.video.src, date: /^\d{4}-\d{2}-\d{2}$/.test(b.video.date || '') ? b.video.date : new Date().toISOString().slice(0, 10) } : null,
     };
   }
 
@@ -542,6 +546,27 @@ ${items.length > 1 ? `<label>Товар</label><select name="sp">${items.map((i)
   }
   const remote = (s, rel) => path.posix.join(s.ftp.dir || '/', rel);
 
+  // Відео товару: mp4/webm як є (без перекодування), до 80 МБ — одразу на хостинг
+  app.post('/api/site/admin/video', checkAuth, express.raw({ type: () => true, limit: '80mb' }), ok(async (req) => {
+    const slug = String(req.query.slug || '');
+    if (!SLUG.test(slug)) throw bad('Спершу збережіть товар з адресою сторінки');
+    const buf = req.body;
+    if (!buf || buf.length < 1000) throw bad('Порожній файл');
+    const isMp4 = buf.slice(4, 8).toString('latin1') === 'ftyp';
+    const isWebm = buf.slice(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+    if (!isMp4 && !isWebm) throw bad('Потрібне відео MP4 або WebM (MOV з iPhone спершу збережіть як MP4)');
+    const id = crypto.createHash('md5').update(buf).digest('hex').slice(0, 10);
+    const rel = `img/v/${slug}/${id}.${isMp4 ? 'mp4' : 'webm'}`;
+    const s = await getSettings();
+    const c = await ftpConnect(s);
+    try {
+      const { Readable } = require('stream');
+      await c.ensureDir(remote(s, `img/v/${slug}`));
+      await c.uploadFrom(Readable.from(buf), remote(s, rel));
+    } finally { c.close(); }
+    return { src: `/${rel}`, date: new Date().toISOString().slice(0, 10), mb: Math.round(buf.length / 1048576 * 10) / 10 };
+  }));
+
   app.post('/api/site/admin/photo', checkAuth, express.raw({ type: () => true, limit: '25mb' }), ok(async (req) => {
     const slug = String(req.query.slug || ''), color = String(req.query.color || '');
     if (!SLUG.test(slug) || !SLUG.test(color)) throw bad('Спершу збережіть товар з адресою сторінки і ключем кольору');
@@ -611,6 +636,8 @@ ${items.length > 1 ? `<label>Товар</label><select name="sp">${items.map((i)
         telegram: s.telegram ? (/^https?:/.test(s.telegram) ? s.telegram : `https://t.me/${s.telegram.replace(/^@/, '')}`) : '',
         instagram: s.instagram ? (/^https?:/.test(s.instagram) ? s.instagram : `https://instagram.com/${s.instagram.replace(/^@/, '')}`) : '',
         email: s.email || '',
+        // Свій текст «Про магазин» (інакше на сайті — стандартний)
+        ...(s.about?.uk ? { aboutHtml: { uk: textToHtml(s.about.uk), ru: textToHtml(s.about.ru || s.about.uk) } } : {}),
         returnDays: s.returnDays || 14,
         crmUrl: process.env.PUBLIC_URL || 'https://crm.viollini.store',
       };
