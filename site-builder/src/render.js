@@ -22,6 +22,8 @@ function availableSizes(p) {
   return p.sizes.filter((s) => p.colors.some((c) => (p.stock?.[c.key]?.[s] ?? 0) > 0));
 }
 const inStock = (p) => availableSizes(p).length > 0;
+// Google показує ~60–65 символів заголовка: беремо найповніший варіант, що вміщується (ключові слова завжди спереду)
+const fitTitle = (variants) => variants.find((v) => v.length <= 65) || variants[variants.length - 1];
 const sizeRange = (sizes) => {
   const n = sizes.flatMap(sizeNums);
   if (!n.length) return '';
@@ -145,6 +147,9 @@ function layout(lang, ctx, page) {
       color: t.color, size: t.size, all: t.all, askCopied: t.askCopied, rvThanks: t.rvThanks, rvError: t.rvError, rvChooseRating: t.rvChooseRating, products: [t.products(1), t.products(2), t.products(5)] },
   };
 
+  // Картинка для прев’ю посилання (Viber, Telegram, Facebook): своя сторінки або перше фото каталогу
+  const p0 = ctx.catalog.products[0];
+  const ogImg = page.ogImage || (p0 ? photoUrls(p0, p0.colors[0], 0).jpg : '');
   return `<!DOCTYPE html>
 <html lang="${t.htmlLang}">
 <head>
@@ -159,7 +164,8 @@ ${page.noindex ? '<meta name="robots" content="noindex, follow">' : `<link rel="
 <meta property="og:description" content="${esc(page.desc)}">
 <meta property="og:url" content="${canonical}">
 <meta property="og:locale" content="${t.ogLocale}">
-${page.ogImage ? `<meta property="og:image" content="${cfg.siteUrl + page.ogImage}">` : ''}
+${ogImg ? `<meta property="og:image" content="${cfg.siteUrl + ogImg}">` : ''}
+<meta name="twitter:card" content="${ogImg ? 'summary_large_image' : 'summary'}">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/tenor-cyr.woff2" as="font" type="font/woff2" crossorigin>
@@ -335,7 +341,7 @@ function listing(lang, ctx, { meta, products, path, parent, activeCat, links = [
   };
   return layout(lang, ctx, {
     path, activeCat, bodyClass: 'page-list',
-    title: `${meta.seo_title[lang]} | ${cfg.brand}`,
+    title: fitTitle([`${meta.seo_title[lang]} | ${cfg.brand}`, meta.seo_title[lang]]),
     desc: meta.seo_desc[lang],
     ogImage: ordered[0] && photoUrls(ordered[0], ordered[0].colors[0], 0).jpg,
     jsonld: [breadcrumbsLd(lang, cfg, crumbs), itemList, ...(faqItems.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqItems.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : [])], body,
@@ -388,7 +394,7 @@ function article(lang, ctx, a) {
     author: { '@type': 'Organization', name: cfg.brand, url: cfg.siteUrl + '/' },
     publisher: { '@type': 'Organization', name: cfg.brand, logo: { '@type': 'ImageObject', url: cfg.siteUrl + '/favicon.svg' } },
   };
-  return layout(lang, ctx, { path, ogType: 'article', title: `${a.title[lang]} | ${cfg.brand}`, desc: a.desc[lang], ogImage: cover && cover.jpg, jsonld: [breadcrumbsLd(lang, cfg, crumbs), ld], body });
+  return layout(lang, ctx, { path, ogType: 'article', title: fitTitle([`${a.title[lang]} | ${cfg.brand}`, a.title[lang]]), desc: a.desc[lang], ogImage: cover && cover.jpg, jsonld: [breadcrumbsLd(lang, cfg, crumbs), ld], body });
 }
 
 function returnPolicyLd(cfg) {
@@ -597,7 +603,10 @@ ${canReview ? `<dialog class="modal" id="review" aria-labelledby="review-h"><div
   const descTxt = stripTags(p.description[lang]);
   return layout(lang, ctx, {
     path, activeCat: p.category, bodyClass: 'page-product', ogType: 'product',
-    title: (p.seo_title?.[lang]) || `${name}${/розмір|размер/i.test(name) ? '' : ' ' + t.plusSizes} ${sizeRange(p.sizes)} — ${fmt(p.price)} ${t.currency} | ${cfg.brand}`,
+    title: (p.seo_title?.[lang]) || (() => {
+      const base = `${name}${/розмір|размер/i.test(name) ? '' : ' ' + t.plusSizes} ${sizeRange(p.sizes)}`;
+      return fitTitle([`${base} — ${fmt(p.price)} ${t.currency} | ${cfg.brand}`, `${base} — ${fmt(p.price)} ${t.currency}`, base]);
+    })(),
     ogTitle: name,
     desc: (p.seo_desc?.[lang]) || clip(`${name}. ${lang === 'uk' ? 'Розміри' : 'Размеры'} ${sizeRange(p.sizes)}. ${descTxt}`, 158),
     ogImage: photoUrls(p, c0, 0).jpg,

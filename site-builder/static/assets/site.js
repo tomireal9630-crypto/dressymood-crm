@@ -242,13 +242,14 @@
     track('view_item', { value: P.price, currency: 'UAH', items: [{ item_id: P.article }] });
 
     // Нижня панель: показуємо, коли основні кнопки пішли за екран
-    var bar = $('[data-buybar]'), acts = $('.pp-actions');
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(function (en) {
-        var r = en[0];
-        bar.classList.toggle('on', !r.isIntersecting && r.boundingClientRect.top < 0);
-      }).observe(acts);
-    }
+    // (перевіряємо положення при кожному прокручуванні: IntersectionObserver пропускав швидкі прокрутки
+    // і переходи за якорем, коли кнопки «перестрибували» край екрана)
+    var bar = $('[data-buybar]'), acts = $('.pp-actions'), barTick = false;
+    function barCheck() { barTick = false; bar.classList.toggle('on', acts.getBoundingClientRect().bottom < 0); }
+    function barQueue() { if (!barTick) { barTick = true; requestAnimationFrame(barCheck); } }
+    window.addEventListener('scroll', barQueue, { passive: true });
+    window.addEventListener('resize', barQueue);
+    barCheck();
 
     // Повноекранний перегляд фото поточного кольору
     var zd = document.getElementById('zoom'), zt = $('[data-zoom-track]'), zc = $('[data-zoom-count]');
