@@ -33,6 +33,8 @@ module.exports = function registerSite(app, deps) {
       id SERIAL PRIMARY KEY, site_product_id INT REFERENCES site_products(id) ON DELETE CASCADE, order_id INT,
       name TEXT NOT NULL DEFAULT '', rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5), text TEXT NOT NULL DEFAULT '',
       size TEXT DEFAULT '', status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ DEFAULT now())`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS site_redirects (
+      from_path TEXT PRIMARY KEY, to_path TEXT NOT NULL, created_at TIMESTAMPTZ DEFAULT now())`);
     await pool.query(`CREATE TABLE IF NOT EXISTS site_review_links (
       token TEXT PRIMARY KEY, order_id INT NOT NULL, created_at TIMESTAMPTZ DEFAULT now(), used_at TIMESTAMPTZ)`);
     // Відгуки з форми на сайті: телефон (не публікується) — щоб знайти покупку
@@ -112,17 +114,18 @@ module.exports = function registerSite(app, deps) {
       pool.query(`SELECT * FROM site_articles ${all ? '' : 'WHERE published'} ORDER BY pub_date DESC`),
       pool.query(`SELECT * FROM site_reviews WHERE status = 'approved' ORDER BY created_at DESC`),
     ]);
-    // Залишки зі складу CRM — для товарів з режимом «склад CRM»
-    const ids = prods.rows.filter((r) => r.product_id && r.data.stock_mode === 'crm').map((r) => r.product_id);
-    const stockRows = ids.length ? (await pool.query('SELECT product_id, color, size, quantity FROM stock WHERE product_id = ANY($1)', [ids])).rows : [];
-    const norm = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    // Часті питання категорії/підбірки: [{ q: {uk, ru}, a: {uk, ru} }]
+    const faqOf = (v) => (Array.isArray(v) ? v : []).map((x) => ({
+      q: { uk: String(x?.q?.uk || '').trim(), ru: String(x?.q?.ru || '').trim() },
+      a: { uk: String(x?.a?.uk || '').trim(), ru: String(x?.a?.ru || '').trim() } })).filter((x) => x.q.uk && x.a.uk);
 
     const categories = cats.rows.map((r) => ({ id: r.id, slug: r.slug, sort: r.sort, ...r.data,
       name: r.data.name || { uk: r.id, ru: r.id }, h1: r.data.h1 || r.data.name || { uk: r.id, ru: r.id },
       seo_title: r.data.seo_title?.uk ? r.data.seo_title : (r.data.h1 || r.data.name),
       seo_desc: r.data.seo_desc?.uk ? r.data.seo_desc : autoDesc(r.data.h1 || r.data.name, r.data.intro),
       intro: r.data.intro?.uk ? r.data.intro : undefined,
-      text: r.data.text_raw?.uk ? { uk: textToHtml(r.data.text_raw.uk), ru: textToHtml(r.data.text_raw.ru || r.data.text_raw.uk) } : undefined }));
+      text: r.data.text_raw?.uk ? { uk: textToHtml(r.data.text_raw.uk), ru: textToHtml(r.data.text_raw.ru || r.data.text_raw.uk) } : undefined,
+      faq: faqOf(r.data.faq) }));
 
     const products = prods.rows.map((r) => {
       const d = r.data || {};
@@ -131,14 +134,8 @@ module.exports = function registerSite(app, deps) {
       const stock = {};
       for (const c of colors) {
         stock[c.key] = {};
-        for (const s of sizes) {
-          if (d.stock_mode === 'crm') {
-            const row = stockRows.find((x) => x.product_id === r.product_id && norm(x.size) === norm(s) && (norm(x.color) === norm(c.name?.uk) || norm(x.color) === norm(c.name?.ru)));
-            stock[c.key][s] = row ? Math.max(0, row.quantity) : 0;
-          } else {
-            stock[c.key][s] = (d.unavailable || []).includes(`${c.key}:${s}`) ? 0 : 5;
-          }
-        }
+        // Наявність лише вручну: за замовчуванням усе є, крім позначених «немає»
+        for (const s of sizes) stock[c.key][s] = (d.unavailable || []).includes(`${c.key}:${s}`) ? 0 : 5;
       }
       const rv = revs.rows.filter((x) => x.site_product_id === r.id)
         .map((x) => ({ name: x.name, rating: x.rating, text: x.text, size: x.size || '', verified: !!x.order_id, date: new Date(x.created_at).toISOString().slice(0, 10) }));
@@ -155,6 +152,7 @@ module.exports = function registerSite(app, deps) {
         sizes, colors, stock, tags: d.tags || [],
         seo_title: d.seo_title?.uk ? d.seo_title : undefined, seo_desc: d.seo_desc?.uk ? d.seo_desc : undefined,
         video: d.video?.src ? d.video : undefined,
+        model: d.model && (d.model.height || d.model.size) ? d.model : undefined,
         reviews: rv, rating: rv.length ? { avg: rv.reduce((a, x) => a + x.rating, 0) / rv.length, count: rv.length } : undefined,
       };
     });
@@ -164,7 +162,8 @@ module.exports = function registerSite(app, deps) {
       seo_title: r.data.seo_title?.uk ? r.data.seo_title : (r.data.h1 || r.data.name || { uk: r.id, ru: r.id }),
       seo_desc: r.data.seo_desc?.uk ? r.data.seo_desc : autoDesc(r.data.h1 || r.data.name, r.data.intro),
       intro: r.data.intro?.uk ? r.data.intro : undefined, filter: r.data.filter || {},
-      text: r.data.text_raw?.uk ? { uk: textToHtml(r.data.text_raw.uk), ru: textToHtml(r.data.text_raw.ru || r.data.text_raw.uk) } : undefined }));
+      text: r.data.text_raw?.uk ? { uk: textToHtml(r.data.text_raw.uk), ru: textToHtml(r.data.text_raw.ru || r.data.text_raw.uk) } : undefined,
+      faq: faqOf(r.data.faq) }));
     const articles = arts.rows.map((r) => ({ slug: r.slug, published: r.published, date: new Date(r.pub_date).toISOString().slice(0, 10),
       updated: new Date(r.updated_at).toISOString().slice(0, 10), ...r.data,
       body: { uk: textToHtml(r.data.body_raw?.uk), ru: textToHtml(r.data.body_raw?.ru || r.data.body_raw?.uk) } }));
@@ -425,11 +424,14 @@ ${items.length > 1 ? `<label>Товар</label><select name="sp">${items.map((i)
         .map((r) => ({ label: lang2(r.label, 60), values: (Array.isArray(r.values) ? r.values : []).map((v) => str(v, 20)) })).filter((r) => r.label.uk),
         note: lang2(b.size_table?.note, 300) },
       colors, tags: (Array.isArray(b.tags) ? b.tags : []).map((t) => str(t, 30)).filter((t) => SLUG.test(t)).slice(0, 20),
-      stock_mode: b.stock_mode === 'crm' ? 'crm' : 'manual',
       unavailable: (Array.isArray(b.unavailable) ? b.unavailable : []).map((x) => str(x, 80)).slice(0, 300),
       seo_title: lang2(b.seo_title, 120), seo_desc: lang2(b.seo_desc, 200),
       video: b.video && /^\/img\/v\/[a-z0-9-]+\/[a-f0-9]+\.(mp4|webm)$/.test(b.video.src || '')
         ? { src: b.video.src, date: /^\d{4}-\d{2}-\d{2}$/.test(b.video.date || '') ? b.video.date : new Date().toISOString().slice(0, 10) } : null,
+      model: (() => { // параметри моделі на фото
+        const h = parseInt(b.model?.height) || 0, sz = str(b.model?.size, 20);
+        return { height: h >= 140 && h <= 200 ? h : 0, size: (Array.isArray(b.sizes) ? b.sizes.map(String) : []).includes(sz) ? sz : '', note: lang2(b.model?.note, 120) };
+      })(),
     };
   }
 
@@ -456,15 +458,29 @@ ${items.length > 1 ? `<label>Товар</label><select name="sp">${items.map((i)
       if (!b.category_id) miss.push('категорія');
       if (miss.length) throw bad('Щоб опублікувати, заповніть: ' + miss.join(', '));
     }
+    const before = (await pool.query('SELECT slug, published FROM site_products WHERE id = $1', [req.params.id])).rows[0];
     await pool.query(`UPDATE site_products SET product_id=$1, slug=$2, category_id=$3, published=$4, sort=$5, data=$6, updated_at=now() WHERE id=$7`,
       [parseInt(b.product_id) || null, b.slug, String(b.category_id || ''), !!b.published, parseInt(b.sort) || 0, data, req.params.id])
       .catch((e) => { throw /unique/i.test(e.message) ? bad('Така адреса сторінки вже є') : e; });
+    // Змінили адресу опублікованого товару — стара веде на нову (UA і RU)
+    if (before && before.published && before.slug !== b.slug) await addRedirects(before.slug, b.slug);
     return { success: true };
   }));
   app.delete('/api/site/admin/products/:id(\\d+)', checkAuth, ok(async (req) => {
+    // Видалений товар веде в його категорію
+    const r = (await pool.query(`SELECT sp.slug, sp.published, c.slug AS cat FROM site_products sp
+      LEFT JOIN site_categories c ON c.id = sp.category_id WHERE sp.id = $1`, [req.params.id])).rows[0];
+    if (r && r.published) await addRedirects(r.slug, r.cat || 'katalog');
     await pool.query('DELETE FROM site_products WHERE id = $1', [req.params.id]);
     return { success: true };
   }));
+  async function addRedirects(fromSlug, toSlug) {
+    for (const pre of ['', '/ru']) {
+      await pool.query(`INSERT INTO site_redirects (from_path, to_path) VALUES ($1, $2)
+        ON CONFLICT (from_path) DO UPDATE SET to_path = $2, created_at = now()`, [`${pre}/${fromSlug}/`, `${pre}/${toSlug}/`]);
+    }
+    await pool.query('DELETE FROM site_redirects WHERE from_path = ANY($1)', [[`/${toSlug}/`, `/ru/${toSlug}/`]]);
+  }
 
   // Категорії / підбірки / статті — однаковий простий CRUD
   app.put('/api/site/admin/categories/:id', checkAuth, ok(async (req) => {
@@ -647,6 +663,42 @@ ${items.length > 1 ? `<label>Товар</label><select name="sp">${items.map((i)
       if (!stats.products) throw bad('Немає жодного готового товару (опублікований, з фото, розмірами й категорією) — сайт не оновлено');
       // config.php для order.php — ключ CRM і резервний Telegram (не публічний: PHP його виконує, а не віддає)
       fs.writeFileSync(path.join(outDir, 'config.php'), `<?php\n$CRM_URL = ${JSON.stringify(cfg.crmUrl + '/api/site/order')};\n$CRM_KEY = ${JSON.stringify(s.apiKey)};\n$TG_TOKEN = ${JSON.stringify(s.tgToken || '')};\n$TG_CHAT = ${JSON.stringify(s.tgChat || '')};\n`);
+
+      // Переадресації 301: сторінка була на сайті, а тепер зникла (товар знято, адресу змінено,
+      // підбірка спорожніла) — ведемо на найближчу живу сторінку, щоб не втратити позиції в Google
+      const listFiles = (dir, rel = '') => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const r = rel ? `${rel}/${e.name}` : e.name;
+        return e.isDirectory() ? (r === 'img' ? [] : listFiles(path.join(dir, e.name), r)) : [r];
+      });
+      const pagesIn = (list) => new Set(list.filter((f) => /(^|\/)index\.html$/.test(f)).map((f) => '/' + f.replace(/index\.html$/, '')));
+      const prevDeploy = (await pool.query(`SELECT value FROM app_settings WHERE key = 'site_deploy'`)).rows[0]?.value || {};
+      const live = pagesIn(listFiles(outDir));
+      const wasLive = pagesIn(Object.keys(prevDeploy.files || {}));
+      await pool.query('DELETE FROM site_redirects WHERE from_path = ANY($1)', [[...live]]); // сторінка повернулась
+      const known = new Map((await pool.query('SELECT from_path, to_path FROM site_redirects')).rows.map((r) => [r.from_path, r.to_path]));
+      const allProds = (await pool.query('SELECT sp.slug, c.slug AS cat FROM site_products sp LEFT JOIN site_categories c ON c.id = sp.category_id')).rows;
+      const allCols = (await pool.query('SELECT col.slug, c.slug AS cat FROM site_collections col LEFT JOIN site_categories c ON c.id = col.data->>\'parent\'')).rows;
+      for (const p of wasLive) {
+        if (live.has(p) || known.has(p) || /^\/(ru\/)?(oformlennya|poshuk)\/$/.test(p)) continue;
+        const ru = p.startsWith('/ru/') ? '/ru' : '';
+        const slug = p.slice(ru.length + 1, -1);
+        let to;
+        if (slug.includes('/')) to = `${ru}/${slug.split('/')[0]}/`; // стаття → список статей
+        else {
+          const prod = allProds.find((x) => x.slug === slug), col = allCols.find((x) => x.slug === slug);
+          const size = slug.match(/^(.+)-\d{2}-rozmiru$/);
+          to = prod?.cat ? `${ru}/${prod.cat}/` : col?.cat ? `${ru}/${col.cat}/` : size ? `${ru}/${size[1]}/` : `${ru}/katalog/`;
+        }
+        known.set(p, to);
+        await pool.query('INSERT INTO site_redirects (from_path, to_path) VALUES ($1, $2) ON CONFLICT (from_path) DO NOTHING', [p, to]);
+      }
+      // Ланцюжки A→B→C згортаємо в A→C; якщо ціль теж зникла — у каталог
+      const resolveTo = (to) => {
+        for (let i = 0; i < 5 && !live.has(to) && known.has(to); i++) to = known.get(to);
+        return live.has(to) ? to : (to.startsWith('/ru/') ? '/ru/katalog/' : '/katalog/');
+      };
+      const { applyRedirects } = require('./site-builder/src/build');
+      stats.redirects = applyRedirects(outDir, [...known].filter(([from]) => !live.has(from)).map(([from, to]) => ({ from, to: resolveTo(to) })));
 
       // Список файлів і хеші; на хостинг лише змінені
       const files = {};

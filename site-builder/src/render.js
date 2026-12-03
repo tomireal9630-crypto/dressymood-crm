@@ -296,6 +296,7 @@ ${ctx.articles && ctx.articles.length ? `<section class="section">
 // ---------- Категорія / підбірка / сторінка розміру / весь каталог ----------
 // meta: { name, h1, seo_title, seo_desc, intro, text } (uk/ru); parent — категорія для хлібних крихт
 function listing(lang, ctx, { meta, products, path, parent, activeCat, links = [], presetSize }) {
+  const faqItems = (meta.faq || []).map((x) => [x.q?.[lang] || x.q?.uk, x.a?.[lang] || x.a?.uk]).filter(([q, a]) => q && a);
   const { cfg } = ctx;
   const t = T[lang];
   const ordered = [...products].sort((a, b) => (inStock(b) - inStock(a)));
@@ -325,6 +326,7 @@ function listing(lang, ctx, { meta, products, path, parent, activeCat, links = [
   ${grid(lang, { ...ctx, eager: true }, ordered)}
   <p class="empty" data-empty hidden>${t.nothingFound}</p>
   ${meta.text ? `<div class="seo-text cat-text">${meta.text[lang]}</div>` : ''}
+  ${faqItems.length ? `<div class="faq pp-details cat-faq"><h2 class="sec-h">${t.faqTitle}</h2>${faqItems.map(([q, a]) => `<details><summary>${esc(q)}</summary><div class="prose"><p>${esc(a).replace(/\n/g, '<br>')}</p></div></details>`).join('')}</div>` : ''}
 </div>`;
 
   const itemList = {
@@ -336,7 +338,7 @@ function listing(lang, ctx, { meta, products, path, parent, activeCat, links = [
     title: `${meta.seo_title[lang]} | ${cfg.brand}`,
     desc: meta.seo_desc[lang],
     ogImage: ordered[0] && photoUrls(ordered[0], ordered[0].colors[0], 0).jpg,
-    jsonld: [breadcrumbsLd(lang, cfg, crumbs), itemList], body,
+    jsonld: [breadcrumbsLd(lang, cfg, crumbs), itemList, ...(faqItems.length ? [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqItems.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }] : [])], body,
   });
 }
 
@@ -491,7 +493,8 @@ function product(lang, ctx, p) {
       <form class="pp-form" data-buy>
         <fieldset class="opt-group"><legend>${t.color}: <strong data-color-name>${esc(c0.name[lang])}</strong></legend><div class="color-opts">${colorBtns}</div></fieldset>
         <fieldset class="opt-group"><legend>${t.size}<button type="button" class="btn-link size-table-link" data-open="sizes">${ICON.ruler}${t.sizeTable}</button></legend><div class="size-opts">${sizeBtns}</div>
-          <p class="opt-hint" data-size-hint role="alert"></p></fieldset>
+          <p class="opt-hint" data-size-hint role="alert"></p>
+          ${p.model && (p.model.size || p.model.height) ? `<p class="pp-model">${t.modelLine(p.model)}${p.model.note?.[lang] ? ' ' + esc(p.model.note[lang]) : ''}</p>` : ''}</fieldset>
         <p class="stock-line" data-stock>${avail.length ? t.inStock : t.outOfStock}</p>
         <div class="pp-actions">
           <button class="btn btn-primary btn-block" type="submit"${avail.length ? '' : ' disabled'}>${t.addToCart}</button>

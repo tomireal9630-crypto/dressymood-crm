@@ -139,7 +139,20 @@ async function buildSite({ catalog, articles = [], cfg: cfgOverride = {}, outDir
   return { pages, landings: landings.length, articles: articles.length, products: catalog.products.length, skipped, images };
 }
 
-module.exports = { buildSite };
+// Переадресації 301 для сторінок, яких більше немає: [{ from: '/stara-adresa/', to: '/nova/' }].
+// Шляхи — лише латиниця/цифри/дефіс (те саме, що slug), тож у правила Apache їх можна вставляти як є.
+function applyRedirects(outDir, list) {
+  const ok = (p) => /^\/(ru\/)?([a-z0-9-]+\/)*$/.test(p);
+  const rules = list.filter((r) => ok(r.from) && ok(r.to) && r.from !== r.to && r.from !== '/' && r.from !== '/ru/')
+    .map((r) => `RewriteRule ^${r.from.slice(1).replace(/\/$/, '')}/?$ ${r.to} [R=301,L]`);
+  const file = path.join(outDir, '.htaccess');
+  const src = fs.readFileSync(file, 'utf8');
+  if (!src.includes('# REDIRECTS')) throw new Error('.htaccess: немає мітки # REDIRECTS');
+  fs.writeFileSync(file, src.replace('# REDIRECTS', rules.length ? rules.join('\n') : '# (немає)'));
+  return rules.length;
+}
+
+module.exports = { buildSite, applyRedirects };
 
 // ---------- запуск з командного рядка ----------
 if (require.main === module) {

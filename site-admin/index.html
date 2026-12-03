@@ -225,7 +225,7 @@ async function addFromCrm(p) {
   const stock = p.stock || [];
   const colors = [...new Set(stock.map((s) => s.color).filter(Boolean))].map((c) => ({ key: slugify(c) || 'kolir', name: { uk: c, ru: '' }, hex: '#999999', photos: [] }));
   const sizes = [...new Set(stock.map((s) => s.size).filter(Boolean))].sort((a, b) => parseInt(a) - parseInt(b));
-  const data = { article: art, name: { uk: p.name, ru: '' }, price: Number(p.price) || 0, colors, sizes, stock_mode: 'manual', gender: 'female' };
+  const data = { article: art, name: { uk: p.name, ru: '' }, price: Number(p.price) || 0, colors, sizes, gender: 'female' };
   const r = await api('POST', '/api/site/admin/products', { product_id: p.id, slug: `${slugify(p.name)}-${slugify(art)}`.replace(/^-/, ''), category_id: '', published: false, data });
   await load();
   editProduct(S.products.find((x) => x.id === r.id));
@@ -234,7 +234,7 @@ async function addFromCrm(p) {
 const GCATS = [[1604, 'Одяг (загальне)'], [2271, 'Сукні'], [204, 'Штани'], [1594, 'Костюми'], [212, 'Блузи та топи'], [5322, 'Спортивний одяг'], [208, 'Домашній одяг і піжами'], [203, 'Верхній одяг'], [1581, 'Спідниці']];
 function editProduct(p) {
   const d = JSON.parse(JSON.stringify(p.data || {}));
-  d.colors ||= []; d.sizes ||= []; d.specs ||= []; d.size_table ||= { rows: [], note: {} }; d.unavailable ||= [];
+  d.colors ||= []; d.sizes ||= []; d.specs ||= []; d.size_table ||= { rows: [], note: {} }; d.unavailable ||= []; d.model ||= {};
   const st = { slug: p.slug, category_id: p.category_id, published: p.published, sort: p.sort, product_id: p.product_id };
   const F = { d, st };
   const body = () => `
@@ -267,6 +267,16 @@ function editProduct(p) {
       <button class="btn sm" id="add-color">+ колір</button>
     </div>
 
+    <div class="sec"><h3>Модель на фото (необов’язково)</h3>
+      <p class="hint">Покупці так легше обирають розмір. Показується під кнопками розмірів: «На фото модель зростом 168 см у розмірі 52-54». Вписуйте лише справжні дані.</p>
+      <div class="grid3">
+        ${field('Зріст, см', 'd.model.height', F, { type: 'number', hint: '140–200; порожньо — не показувати' })}
+        ${field('Розмір на моделі', 'd.model.size', F, { type: 'select', options: [['', '—'], ...d.sizes.map((s) => [s, s])] })}
+        <div></div>
+      </div>
+      ${field('Додатково', 'd.model.note', F, { type: 'l2', max: 120, hint: 'напр. «Сідає вільно, можна брати свій розмір»' })}
+    </div>
+
     <div class="sec"><h3>Відео (необов’язково)</h3>
       <p class="hint">MP4 до 80 МБ, 15–60 секунд, вертикальне. Показується останнім слайдом у галереї — покупцям видно, як сидить річ.</p>
       ${d.video?.src ? `<div class="row"><span>Завантажено: <a href="${esc(siteBase() + d.video.src)}" target="_blank" rel="noopener">${esc(d.video.src.split('/').pop())}</a> (${esc(d.video.date || '')})</span><button class="btn sm danger" id="video-del">Прибрати відео</button></div>`
@@ -274,7 +284,6 @@ function editProduct(p) {
     </div>
 
     <div class="sec"><h3>Наявність</h3>
-      ${field('', 'd.stock_mode', F, { type: 'select', options: [['manual', 'Вручну: усе в наявності, крім позначених нижче'], ['crm', 'За складом CRM (кольори й розміри мають збігатися з назвами на складі)']] })}
       <div id="matrix"></div>
     </div>
 
@@ -313,14 +322,12 @@ function editProduct(p) {
   }
   function matrix() {
     const m = $('#matrix');
-    if ($('[data-k="d.stock_mode"]').value === 'crm') { m.innerHTML = '<p class="hint">Наявність береться зі складу CRM при кожній публікації (автоматично раз на годину).</p>'; return; }
     m.innerHTML = d.colors.length && d.sizes.length ? `<table class="matrix"><tr><th></th>${d.sizes.map((s) => `<th>${esc(s)}</th>`).join('')}</tr>${d.colors.map((c) => `<tr><td style="text-align:left">${esc(c.name?.uk || c.key)}</td>${d.sizes.map((s) => `<td><input type="checkbox" data-un="${esc(c.key)}:${esc(s)}" ${d.unavailable.includes(`${c.key}:${s}`) ? '' : 'checked'}></td>`).join('')}</tr>`).join('')}</table><p class="hint">Зніміть позначку, якщо колір/розмір закінчився.</p>` : '<p class="hint">Додайте розміри й кольори.</p>';
   }
   function redraw() { const y = $('#dlg-body').parentElement.scrollTop; $('#dlg-body').innerHTML = body(); wire(); dlg.scrollTop = y; }
   function wire() {
     matrix();
-    $('[data-k="d.stock_mode"]').addEventListener('change', () => { collect(); matrix(); });
-    $('[data-k="d.sizes"]').addEventListener('change', () => { collect(); matrix(); });
+    $('[data-k="d.sizes"]').addEventListener('change', () => { collect(); redraw(); });
     $('#add-spec').onclick = () => { collect(); d.specs.push({}); redraw(); };
     $('#add-st').onclick = () => { collect(); d.size_table.rows.push({}); redraw(); };
     $('#add-color').onclick = () => { collect(); d.colors.push({ key: '', name: { uk: '', ru: '' }, hex: '#999999', photos: [] }); redraw(); };
@@ -384,7 +391,17 @@ function formDlg({ title, html, onSave, onDelete }) {
   $('#f-save').onclick = run(async () => { await onSave(readForm($('#dlg-body'))); toast('Збережено'); dlg.close(); await load(); });
   if (onDelete) $('#f-del').onclick = run(async () => { if (!confirm('Видалити?')) return; await onDelete(); dlg.close(); await load(); });
 }
-const seoBlock = (o) => `<div class="sec"><h3>Для Google</h3>${field('Заголовок сторінки (title)', 'data.seo_title', o, { type: 'l2', max: 120, hint: 'Головний запит + уточнення, до 60 символів. Порожньо — береться H1' })}${field('Опис для пошуку (description)', 'data.seo_desc', o, { type: 'l2', max: 200, hint: '140–160 символів: що тут є + оплата при отриманні / обмін' })}</div>`;
+// Часті питання на сторінці категорії/підбірки (з розміткою FAQ для Google)
+const faqRow = (o, i) => `<div class="faq-row" style="border-top:1px solid #eee;padding-top:8px">${field(`Питання ${i + 1}`, `data.faq.${i}.q`, o, { type: 'l2', max: 200 })}${field('Відповідь', `data.faq.${i}.a`, o, { type: 'l2area' })}</div>`;
+const faqBlock = (o) => `<div class="sec"><h3>Часті питання (необов’язково)</h3>
+  <p class="hint">3–5 справжніх питань покупців про цей тип одягу: як обрати розмір, чи сідає тканина після прання, з чим носити. Порожні питання не зберігаються.</p>
+  <div id="faq-rows">${(o.data.faq || []).map((_, i) => faqRow(o, i)).join('')}</div>
+  <button type="button" class="btn sm" id="add-faq">+ питання</button></div>`;
+function wireFaq() {
+  $('#add-faq').onclick = () => { const box = $('#faq-rows'); box.insertAdjacentHTML('beforeend', faqRow({ data: {} }, box.children.length)); };
+}
+const faqOf = (v) => Object.values(v.data.faq || {}).map((x) => ({ q: { uk: (x.q?.uk || '').trim(), ru: (x.q?.ru || '').trim() }, a: { uk: (x.a?.uk || '').trim(), ru: (x.a?.ru || '').trim() } })).filter((x) => x.q.uk && x.a.uk);
+const seoBlock = (o) =>`<div class="sec"><h3>Для Google</h3>${field('Заголовок сторінки (title)', 'data.seo_title', o, { type: 'l2', max: 120, hint: 'Головний запит + уточнення, до 60 символів. Порожньо — береться H1' })}${field('Опис для пошуку (description)', 'data.seo_desc', o, { type: 'l2', max: 200, hint: '140–160 символів: що тут є + оплата при отриманні / обмін' })}</div>`;
 
 function renderCategories() {
   listPage({
@@ -404,10 +421,12 @@ function editCategory(c, isNew) {
       ${field('Вступ під заголовком', 'data.intro', o, { type: 'l2' })}
       ${field('Текст під товарами', 'data.text_raw', o, { type: 'l2area', tall: true, hint: '«## » на початку абзацу — підзаголовок. 150–300 слів, корисно, без переліку ключових слів' })}
       ${field('', 'data.size_pages', o, { type: 'check', text: 'Сторінки «… 56 розміру» (коли є 3+ товари цього розміру)' })}
+      ${faqBlock(o)}
       ${seoBlock(o)}`,
-    onSave: (v) => { const slug = v.slug.trim(); return api('PUT', `/api/site/admin/categories/${encodeURIComponent(isNew ? slug : c.id)}`, { slug, sort: v.sort, data: { ...c.data, ...v.data } }); },
+    onSave: (v) => { const slug = v.slug.trim(); return api('PUT', `/api/site/admin/categories/${encodeURIComponent(isNew ? slug : c.id)}`, { slug, sort: v.sort, data: { ...c.data, ...v.data, faq: faqOf(v) } }); },
     onDelete: isNew ? null : () => api('DELETE', `/api/site/admin/categories/${encodeURIComponent(c.id)}`),
   });
+  wireFaq();
 }
 
 function renderCollections() {
@@ -430,16 +449,18 @@ function editCollection(c, isNew) {
       ${field('Заголовок H1', 'data.h1', o, { type: 'l2' })}
       ${field('Вступ', 'data.intro', o, { type: 'l2' })}
       ${field('Текст під товарами', 'data.text_raw', o, { type: 'l2area', tall: true })}
+      ${faqBlock(o)}
       ${seoBlock(o)}`,
     onSave: (v) => {
       const slug = v.slug.trim();
       const filter = { ...(v.data.filter.gender ? { gender: v.data.filter.gender } : {}), ...(v.data.filter.tags.length ? { tags: v.data.filter.tags } : {}) };
       const cats = $$('[data-cat]').filter((x) => x.checked).map((x) => x.dataset.cat);
       if (cats.length) filter.categories = cats;
-      return api('PUT', `/api/site/admin/collections/${encodeURIComponent(isNew ? slug : c.id)}`, { slug, data: { ...c.data, ...v.data, filter, parent: v.data.parent || undefined } });
+      return api('PUT', `/api/site/admin/collections/${encodeURIComponent(isNew ? slug : c.id)}`, { slug, data: { ...c.data, ...v.data, filter, parent: v.data.parent || undefined, faq: faqOf(v) } });
     },
     onDelete: isNew ? null : () => api('DELETE', `/api/site/admin/collections/${encodeURIComponent(c.id)}`),
   });
+  wireFaq();
 }
 
 function renderArticles() {
