@@ -419,7 +419,7 @@ function editCategory(c, isNew) {
       ${field('Назва (меню)', 'data.name', o, { type: 'l2' })}
       ${field('Заголовок H1', 'data.h1', o, { type: 'l2', hint: 'з головним запитом: «Жіночі сукні великих розмірів»' })}
       ${field('Вступ під заголовком', 'data.intro', o, { type: 'l2' })}
-      ${field('Текст під товарами', 'data.text_raw', o, { type: 'l2area', tall: true, hint: '«## » на початку абзацу — підзаголовок. 150–300 слів, корисно, без переліку ключових слів' })}
+      ${field('Текст під товарами', 'data.text_raw', o, { type: 'l2area', tall: true, hint: '«## » — підзаголовок, «- » — список, [[/tablytsya-rozmiriv/|текст]] — посилання. 150–300 слів, корисно, без переліку ключових слів' })}
       ${field('', 'data.size_pages', o, { type: 'check', text: 'Сторінки «… 56 розміру» (коли є 3+ товари цього розміру)' })}
       ${faqBlock(o)}
       ${seoBlock(o)}`,
@@ -448,7 +448,7 @@ function editCollection(c, isNew) {
       ${field('Назва', 'data.name', o, { type: 'l2' })}
       ${field('Заголовок H1', 'data.h1', o, { type: 'l2' })}
       ${field('Вступ', 'data.intro', o, { type: 'l2' })}
-      ${field('Текст під товарами', 'data.text_raw', o, { type: 'l2area', tall: true })}
+      ${field('Текст під товарами', 'data.text_raw', o, { type: 'l2area', tall: true, hint: '«## » — підзаголовок, «- » — список, [[/tepli-sukni/|текст]] — посилання' })}
       ${faqBlock(o)}
       ${seoBlock(o)}`,
     onSave: (v) => {

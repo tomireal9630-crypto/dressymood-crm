@@ -52,6 +52,24 @@ module.exports = function registerSite(app, deps) {
         await pool.query('INSERT INTO site_categories (id, slug, sort, data) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING', [id, slug, sort, data]);
       }
     }
+    await seedContent();
+  }
+  // Стартові тексти (site-content.js) — один раз: лише в порожні поля категорій, нові підбірки,
+  // статті чернетками. Те, що менеджер уже заповнив або видалив, не чіпаємо і не повертаємо.
+  async function seedContent() {
+    const done = await pool.query(`SELECT 1 FROM app_settings WHERE key = 'site_content_seed'`);
+    if (done.rows.length) return;
+    const C = require('./site-content');
+    const db = await pool.connect();
+    try {
+      await db.query('BEGIN');
+      // jsonb: права частина перемагає — наявні ключі категорії лишаються як є
+      for (const [id, d] of Object.entries(C.categories)) await db.query('UPDATE site_categories SET data = $1::jsonb || data WHERE id = $2', [d, id]);
+      for (const x of C.collections) await db.query('INSERT INTO site_collections (id, slug, data) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [x.id, x.slug, x.data]);
+      for (const a of C.articles) await db.query('INSERT INTO site_articles (slug, published, data) VALUES ($1, false, $2) ON CONFLICT DO NOTHING', [a.slug, a.data]);
+      await db.query(`INSERT INTO app_settings (key, value) VALUES ('site_content_seed', $1) ON CONFLICT (key) DO NOTHING`, [{ v: 1, at: new Date().toISOString() }]);
+      await db.query('COMMIT');
+    } catch (e) { await db.query('ROLLBACK').catch(() => {}); throw e; } finally { db.release(); }
   }
   let tablesP = null;
   const ready = () => (tablesP ||= migrate().catch((e) => { tablesP = null; console.error('[site] migrations:', e.message); throw e; }));

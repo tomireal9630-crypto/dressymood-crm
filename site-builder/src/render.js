@@ -325,7 +325,7 @@ function listing(lang, ctx, { meta, products, path, parent, activeCat, links = [
   </form>
   ${grid(lang, { ...ctx, eager: true }, ordered)}
   <p class="empty" data-empty hidden>${t.nothingFound}</p>
-  ${meta.text ? `<div class="seo-text cat-text">${meta.text[lang]}</div>` : ''}
+  ${meta.text ? `<div class="seo-text cat-text">${linkify(lang, meta.text[lang], ctx.live)}</div>` : ''}
   ${faqItems.length ? `<div class="faq pp-details cat-faq"><h2 class="sec-h">${t.faqTitle}</h2>${faqItems.map(([q, a]) => `<details><summary>${esc(q)}</summary><div class="prose"><p>${esc(a).replace(/\n/g, '<br>')}</p></div></details>`).join('')}</div>` : ''}
 </div>`;
 
@@ -344,11 +344,12 @@ function listing(lang, ctx, { meta, products, path, parent, activeCat, links = [
 
 // ---------- Статті ----------
 // [[/шлях/|текст]] → посилання з мовним префіксом
-const linkify = (lang, html) => html.replace(/\[\[(\/[^|\]]*)\|([^\]]+)\]\]/g, (_, p, txt) => `<a href="${u(lang, p)}">${txt}</a>`);
+// Посилання [[/шлях/|текст]]. Якщо такої сторінки на сайті немає (чернетка, порожня підбірка) — лишається просто текст
+const linkify = (lang, html, live) => html.replace(/\[\[(\/[^|\]]*)\|([^\]]+)\]\]/g, (_, p, txt) => (live && !live.has(p.split(/[?#]/)[0]) ? txt : `<a href="${u(lang, p)}">${txt}</a>`));
 const fmtDate = (lang, d) => new Date(d + 'T12:00:00Z').toLocaleDateString(lang === 'uk' ? 'uk-UA' : 'ru-UA', { day: 'numeric', month: 'long', year: 'numeric' });
 function articleCover(ctx, a) {
-  const p = ctx.catalog.products.find((x) => x.id === a.cover.product);
-  return p ? photoUrls(p, p.colors[a.cover.color] || p.colors[0], 0) : null;
+  const p = ctx.catalog.products.find((x) => x.id === (a.cover?.product ?? a.products?.[0]));
+  return p ? photoUrls(p, p.colors[a.cover?.color] || p.colors[0], 0) : null;
 }
 function articleCards(lang, ctx, list) {
   return `<div class="articles">${list.map((a) => { const c = articleCover(ctx, a); return `<a class="article-card" href="${u(lang, `/statti/${a.slug}/`)}">${c ? `<span class="article-media">${picture(c, '', { sizes: '(max-width: 720px) 100vw, 33vw' })}</span>` : ''}<span class="article-date">${fmtDate(lang, a.date)}</span><span class="article-title">${esc(a.title[lang])}</span></a>`; }).join('')}</div>`;
@@ -375,7 +376,7 @@ function article(lang, ctx, a) {
     <h1 class="page-h">${esc(a.title[lang])}</h1>
     <p class="muted post-date"><time datetime="${a.date}">${fmtDate(lang, a.date)}</time></p>
     ${cover ? `<figure class="post-cover">${picture(cover, a.title[lang], { sizes: '(max-width: 900px) 100vw, 720px', eager: true })}</figure>` : ''}
-    <div class="prose">${linkify(lang, a.body[lang])}</div>
+    <div class="prose">${linkify(lang, a.body[lang], ctx.live)}</div>
   </article>
   ${prods.length ? `<section class="section related"><h2 class="sec-h">${t.articleProducts}</h2>${grid(lang, ctx, prods)}</section>` : ''}
   ${more.length ? `<section class="section related"><h2 class="sec-h">${t.moreArticles}</h2>${articleCards(lang, ctx, more)}</section>` : ''}
@@ -652,7 +653,7 @@ function search(lang, ctx) {
 function info(lang, ctx, ip) {
   const crumbs = [{ name: (ip.nav || ip.title)[lang], path: `/${ip.slug}/` }];
   const { cfg } = ctx;
-  const body = `<div class="wrap narrow">${breadcrumbs(lang, crumbs)}<h1 class="page-h">${esc((ip.h1 || ip.title)[lang])}</h1><div class="prose">${linkify(lang, ip.body[lang])}</div></div>`;
+  const body = `<div class="wrap narrow">${breadcrumbs(lang, crumbs)}<h1 class="page-h">${esc((ip.h1 || ip.title)[lang])}</h1><div class="prose">${linkify(lang, ip.body[lang], ctx.live)}</div></div>`;
   const ld = ip.ld ? [{ '@context': 'https://schema.org', '@type': ip.ld, name: ip.title[lang], url: cfg.siteUrl + u(lang, `/${ip.slug}/`), inLanguage: T[lang].htmlLang,
     mainEntity: { '@type': 'OnlineStore', name: cfg.brand, url: cfg.siteUrl + '/', telephone: cfg.phoneHref } }] : [];
   return layout(lang, ctx, { path: `/${ip.slug}/`, title: `${ip.title[lang]} | ${cfg.brand}`, desc: ip.desc[lang], jsonld: [breadcrumbsLd(lang, cfg, crumbs), ...ld], body });

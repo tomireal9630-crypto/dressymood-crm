@@ -91,7 +91,11 @@ async function buildSite({ catalog, articles = [], cfg: cfgOverride = {}, outDir
     .update(fs.readFileSync(path.join(STATIC, 'assets/site.css')))
     .update(fs.readFileSync(path.join(STATIC, 'assets/site.js')))
     .digest('hex').slice(0, 8);
-  const ctx = { cfg, catalog, infoPages, assetsVer, landings, articles };
+  // Адреси, які реально будуть на сайті — щоб посилання в текстах не вели на 404
+  const live = new Set(['/', '/katalog/', '/oformlennya/', '/poshuk/', ...catalog.categories.map((c) => `/${c.slug}/`),
+    ...landings.map((lp) => `/${lp.meta.slug}/`), ...catalog.products.map((p) => `/${p.slug}/`), ...infoPages.map((ip) => `/${ip.slug}/`),
+    ...(articles.length ? ['/statti/'] : []), ...articles.map((a) => `/statti/${a.slug}/`)]);
+  const ctx = { cfg, catalog, infoPages, assetsVer, landings, articles, live };
   const catById = (id) => catalog.categories.find((c) => c.id === id);
   const linkOf = (lang, lp) => ({ name: lp.meta.name[lang], path: `/${lp.meta.slug}/` });
   const pre = (lang) => (lang === 'ru' ? 'ru/' : '');
