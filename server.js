@@ -5588,5 +5588,8 @@ require('./telegram')({ pool, getEconomicsSettings, fxSpendSql, articleCplMap, s
 // Щоденний бекап бази в Telegram (04:xx Київ). Вмикається TG_BACKUP_CHAT_ID.
 require('./backup')({ pool });
 
+// Сайт-каталог: розділ /site, замовлення з сайту, НП для оформлення, відгуки, публікація по FTP
+require('./site')(app, { pool, checkAuth, rateLimit, safeEqual, normalizeUaPhone, npCall, getCityWarehouses, searchWarehouses });
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`tomireal CRM running on ${PORT}`));

@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Сайт — CRM</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1f2328;background:#f4f5f7}
+a{color:#2557d6}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #dde0e4;display:flex;align-items:center;gap:16px;padding:10px 20px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:600}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:none;border:0;padding:8px 12px;border-radius:6px;font:inherit;cursor:pointer;color:#555}
+nav button.on{background:#eef1f6;color:#111;font-weight:600}
+.grow{flex:1}
+.deploy{font-size:12px;color:#666;text-align:right}
+.deploy .err{color:#b42318}
+main{max-width:1180px;margin:0 auto;padding:20px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid #c9ced6;background:#fff;border-radius:6px;padding:7px 12px;font:inherit;cursor:pointer;color:#1f2328;text-decoration:none}
+.btn:hover{background:#f6f7f9}
+.btn.pri{background:#1f2328;border-color:#1f2328;color:#fff}
+.btn.pri:hover{background:#000}
+.btn.danger{color:#b42318;border-color:#f1c0bb}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn[disabled]{opacity:.5;cursor:default}
+.card{background:#fff;border:1px solid #dde0e4;border-radius:8px;padding:16px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 12px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;background:#fff}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid #eceef1;vertical-align:middle}
+th{font-size:12px;color:#666;font-weight:500}
+tr.click{cursor:pointer}
+tr.click:hover td{background:#f8f9fb}
+.thumb{width:44px;height:58px;object-fit:cover;border-radius:4px;background:#eceef1;display:block}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;background:#eceef1;color:#444}
+.pill.ok{background:#e3f4e8;color:#1a7f37}
+.pill.warn{background:#fff4d6;color:#8a5a00}
+.pill.off{background:#f1f1f1;color:#888}
+.muted{color:#6b7178}
+.small{font-size:12px}
+label.f{display:block;margin-bottom:10px}
+label.f>span{display:block;font-size:12px;color:#5b6168;margin-bottom:3px}
+input[type=text],input[type=number],input[type=password],input[type=date],input:not([type]),select,textarea{width:100%;font:inherit;padding:7px 9px;border:1px solid #c9ced6;border-radius:6px;background:#fff}
+textarea{min-height:90px;resize:vertical}
+textarea.tall{min-height:220px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:0 14px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:0 14px}
+@media (max-width:760px){.grid2,.grid3,.grid4{grid-template-columns:1fr}}
+.lang{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lang>div{position:relative}
+.lang>div::before{content:attr(data-l);position:absolute;right:8px;top:7px;font-size:11px;color:#9aa0a6;pointer-events:none}
+.hint{font-size:12px;color:#6b7178;margin:-4px 0 10px}
+label.f>small.hint{display:block;margin:3px 0 0}
+dialog{border:0;border-radius:10px;padding:0;width:min(980px,96vw);max-height:94vh}
+dialog::backdrop{background:rgba(0,0,0,.35)}
+.dlg-head{position:sticky;top:0;background:#fff;display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid #eceef1;z-index:2}
+.dlg-head h2{margin:0;font-size:16px;flex:1}
+.dlg-body{padding:18px}
+.sec{border-top:1px solid #eceef1;padding-top:14px;margin-top:6px}
+.sec>h3{font-size:13px;margin:0 0 10px;color:#333}
+.color{border:1px solid #dde0e4;border-radius:8px;padding:12px;margin-bottom:10px}
+.photos{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.photo{position:relative;width:80px}
+.photo img{width:80px;height:106px;object-fit:cover;border-radius:4px;background:#eceef1;display:block}
+.photo .ops{display:flex;justify-content:space-between;margin-top:2px}
+.photo .ops button{border:0;background:none;cursor:pointer;color:#555;padding:0 4px}
+.upload{width:80px;height:106px;border:1px dashed #b5bbc3;border-radius:4px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:#666;cursor:pointer}
+.matrix td,.matrix th{padding:4px 8px;text-align:center}
+.st-table input{min-width:60px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1f2328;color:#fff;padding:10px 16px;border-radius:8px;z-index:50;max-width:90vw}
+.toast.err{background:#b42318}
+.rev{border-bottom:1px solid #eceef1;padding:10px 0}
+.stars{color:#c08a1e;letter-spacing:1px}
+.ac{position:relative}
+.ac ul{position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid #c9ced6;border-radius:6px;list-style:none;margin:2px 0 0;padding:4px 0;max-height:300px;overflow:auto;z-index:3}
+.ac li{padding:6px 10px;cursor:pointer}
+.ac li:hover{background:#f1f3f6}
+.empty{padding:30px;text-align:center;color:#6b7178}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips label{display:inline-flex;gap:4px;align-items:center;border:1px solid #dde0e4;border-radius:14px;padding:2px 10px;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <h1>Сайт</h1>
+  <nav id="tabs">
+    <button data-tab="products" class="on">Товари</button>
+    <button data-tab="categories">Категорії</button>
+    <button data-tab="collections">Підбірки</button>
+    <button data-tab="articles">Статті</button>
+    <button data-tab="reviews">Відгуки</button>
+    <button data-tab="settings">Налаштування</button>
+  </nav>
+  <div class="grow"></div>
+  <div class="deploy" id="deploy"></div>
+  <button class="btn pri" id="publish">Опублікувати</button>
+  <a class="btn" href="/">← CRM</a>
+</header>
+<main id="main"><p class="muted">Завантаження…</p></main>
+
+<dialog id="dlg"><div class="dlg-head"><h2 id="dlg-title"></h2><span id="dlg-actions"></span><button class="btn" data-close>Закрити</button></div><div class="dlg-body" id="dlg-body"></div></dialog>
+
+<script>
+// ===== Загальне =====
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let S = null; // стан з сервера
+let tab = 'products';
+
+async function api(method, url, body, raw) {
+  const opt = { method, headers: {} };
+  if (raw) { opt.body = raw; opt.headers['Content-Type'] = raw.type || 'application/octet-stream'; }
+  else if (body !== undefined) { opt.body = JSON.stringify(body); opt.headers['Content-Type'] = 'application/json'; }
+  const r = await fetch(url, opt);
+  if (r.status === 401) { location.href = '/login.html'; throw new Error('Потрібно увійти'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || `Помилка ${r.status}`);
+  return j;
+}
+function toast(msg, err) {
+  const t = document.createElement('div');
+  t.className = 'toast' + (err ? ' err' : '');
+  t.textContent = msg;
+  document.body.append(t);
+  setTimeout(() => t.remove(), err ? 6000 : 2500);
+}
+const run = (fn) => async (...a) => { try { await fn(...a); } catch (e) { toast(e.message, true); } };
+
+// Транслітерація для адрес сторінок (КМУ 2010, спрощено)
+const TR = { а:'a',б:'b',в:'v',г:'h',ґ:'g',д:'d',е:'e',є:'ie',ж:'zh',з:'z',и:'y',і:'i',ї:'i',й:'i',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ь:'',ю:'iu',я:'ia',ы:'y',э:'e',ё:'e',ъ:'' };
+const slugify = (s) => String(s || '').toLowerCase().replace(/[’'ʼ"]/g, '').split('').map((c) => TR[c] ?? c).join('')
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+const siteBase = () => (S.settings.domain ? `https://${S.settings.domain}` : '');
+const img = (path) => (path ? '/api/site/admin/img?p=' + encodeURIComponent(path) : '');
+
+// Поля форм: двомовні та звичайні. Значення читаються назад за data-k (шлях через крапку)
+const val = (o, k) => k.split('.').reduce((a, x) => (a == null ? undefined : a[x]), o);
+function setVal(o, k, v) { const ks = k.split('.'); let a = o; ks.slice(0, -1).forEach((x) => { a[x] = a[x] && typeof a[x] === 'object' ? a[x] : {}; a = a[x]; }); a[ks.at(-1)] = v; }
+function field(label, k, o, opt = {}) {
+  const v = val(o, k);
+  const t = opt.type || 'text';
+  let inp;
+  if (t === 'l2' || t === 'l2area') {
+    const tag = (l) => (t === 'l2' ? `<input data-k="${k}.${l}" value="${esc(v?.[l])}" ${opt.max ? `maxlength="${opt.max}"` : ''}>` : `<textarea data-k="${k}.${l}" class="${opt.tall ? 'tall' : ''}">${esc(v?.[l])}</textarea>`);
+    inp = `<div class="lang"><div data-l="UA">${tag('uk')}</div><div data-l="RU">${tag('ru')}</div></div>`;
+  } else if (t === 'check') inp = `<label><input type="checkbox" data-k="${k}" ${v ? 'checked' : ''}> ${esc(opt.text || '')}</label>`;
+  else if (t === 'select') inp = `<select data-k="${k}">${opt.options.map(([ov, ol]) => `<option value="${esc(ov)}" ${String(v ?? '') === String(ov) ? 'selected' : ''}>${esc(ol)}</option>`).join('')}</select>`;
+  else if (t === 'area') inp = `<textarea data-k="${k}">${esc(v)}</textarea>`;
+  else if (t === 'list') inp = `<input data-k="${k}" data-list value="${esc((v || []).join(', '))}">`;
+  else inp = `<input type="${t}" data-k="${k}" value="${esc(v)}" ${opt.ph ? `placeholder="${esc(opt.ph)}"` : ''}>`;
+  return `<label class="f"><span>${esc(label)}</span>${inp}${opt.hint ? `<small class="hint">${esc(opt.hint)}</small>` : ''}</label>`;
+}
+function readForm(root, o = {}) {
+  for (const el of $$('[data-k]', root)) {
+    let v = el.type === 'checkbox' ? el.checked : el.value;
+    if (el.type === 'number') v = el.value === '' ? 0 : Number(el.value);
+    if (el.hasAttribute('data-list')) v = el.value.split(',').map((x) => x.trim()).filter(Boolean);
+    setVal(o, el.dataset.k, v);
+  }
+  return o;
+}
+
+// ===== Діалог =====
+const dlg = $('#dlg');
+dlg.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) dlg.close(); });
+function openDlg(title, body, actions = '') { $('#dlg-title').textContent = title; $('#dlg-body').innerHTML = body; $('#dlg-actions').innerHTML = actions; dlg.showModal(); }
+
+// ===== Завантаження стану =====
+async function load() {
+  S = await api('GET', '/api/site/admin/state');
+  renderDeploy();
+  render();
+  const m = location.hash.match(/^#product-(\d+)$/);
+  if (m && !dlg.open) { const p = S.products.find((x) => x.id === +m[1]); if (p) editProduct(p); }
+}
+function renderDeploy() {
+  const d = S.deploy || {};
+  $('#deploy').innerHTML = d.at ? `Опубліковано ${new Date(d.at).toLocaleString('uk-UA')}<br>${d.stats ? `${d.stats.products} товарів, ${d.stats.pages} сторінок` : ''}${d.error ? `<br><span class="err">Остання спроба: ${esc(d.error)}</span>` : ''}` : (d.error ? `<span class="err">${esc(d.error)}</span>` : 'Ще не публікувався');
+}
+$('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab; $$('#tabs button').forEach((x) => x.classList.toggle('on', x === b)); render(); });
+$('#publish').addEventListener('click', run(async (e) => {
+  const b = e.currentTarget; b.disabled = true; b.textContent = 'Публікую…';
+  try {
+    const r = await api('POST', '/api/site/admin/publish');
+    toast(`Опубліковано: ${r.products} товарів, ${r.pages} сторінок, завантажено ${r.uploaded} файлів`);
+    if (r.skipped?.length) toast('Не потрапили на сайт (немає фото/розмірів/категорії): ' + r.skipped.join(', '), true);
+    await load();
+  } finally { b.disabled = false; b.textContent = 'Опублікувати'; }
+}));
+function render() { ({ products: renderProducts, categories: renderCategories, collections: renderCollections, articles: renderArticles, reviews: renderReviews, settings: renderSettings })[tab](); }
+
+// ===== Товари =====
+const catName = (id) => S.categories.find((c) => c.id === id)?.data?.name?.uk || id || '—';
+function renderProducts() {
+  const ready = Object.fromEntries(S.readiness.map((r) => [r.id, r.ok]));
+  $('#main').innerHTML = `
+    <div class="row" style="margin-bottom:14px"><div class="ac" style="flex:1;max-width:420px"><input id="crm-q" placeholder="Додати товар з CRM: артикул або назва"><ul id="crm-res" hidden></ul></div>
+    <span class="muted small">${S.products.filter((p) => p.published).length} опубліковано з ${S.products.length}</span></div>
+    ${S.products.length ? `<table><thead><tr><th></th><th>Товар</th><th>Артикул</th><th>Ціна</th><th>Категорія</th><th>Стан</th></tr></thead><tbody>
+    ${S.products.map((p) => { const d = p.data; const ph = d.colors?.[0]?.photos?.[0]; return `<tr class="click" data-id="${p.id}">
+      <td>${ph ? `<img class="thumb" src="${esc(img(ph.w480))}" loading="lazy" alt="">` : '<span class="thumb"></span>'}</td>
+      <td><strong>${esc(d.name?.uk || '(без назви)')}</strong><div class="muted small">/${esc(p.slug)}/</div></td>
+      <td>${esc(d.article)}</td><td>${d.price || '—'}${d.old_price ? ` <s class="muted">${d.old_price}</s>` : ''}</td><td>${esc(catName(p.category_id))}</td>
+      <td>${p.published ? (ready[p.id] ? '<span class="pill ok">на сайті</span>' : '<span class="pill warn">немає фото/розмірів</span>') : '<span class="pill off">чернетка</span>'}</td></tr>`; }).join('')}
+    </tbody></table>` : '<div class="card empty">Товарів на сайті ще немає. Знайдіть товар CRM у полі вище — він додасться чернеткою з кольорами й розмірами зі складу.</div>'}`;
+  $$('tr[data-id]').forEach((tr) => tr.addEventListener('click', () => editProduct(S.products.find((p) => p.id === +tr.dataset.id))));
+  let tmr;
+  $('#crm-q').addEventListener('input', (e) => { clearTimeout(tmr); tmr = setTimeout(run(async () => {
+    const q = e.target.value.trim(); const ul = $('#crm-res');
+    if (q.length < 1) { ul.hidden = true; return; }
+    const list = await api('GET', '/api/site/admin/crm-products?q=' + encodeURIComponent(q));
+    ul.innerHTML = list.length ? list.map((p) => `<li data-id="${p.id}">${esc(p.article)} — ${esc(p.name)} ${p.site_id ? '<span class="pill">вже на сайті</span>' : ''}</li>`).join('') : '<li class="muted">Нічого не знайдено</li>';
+    ul.hidden = false;
+    $$('li[data-id]', ul).forEach((li) => li.addEventListener('click', run(async () => { ul.hidden = true; await addFromCrm(list.find((p) => p.id === +li.dataset.id)); })));
+  }), 250); });
+}
+
+async function addFromCrm(p) {
+  if (p.site_id) return editProduct(S.products.find((x) => x.id === p.site_id));
+  const art = String(p.article).replace(/^№\s*/, '');
+  const stock = p.stock || [];
+  const colors = [...new Set(stock.map((s) => s.color).filter(Boolean))].map((c) => ({ key: slugify(c) || 'kolir', name: { uk: c, ru: '' }, hex: '#999999', photos: [] }));
+  const sizes = [...new Set(stock.map((s) => s.size).filter(Boolean))].sort((a, b) => parseInt(a) - parseInt(b));
+  const data = { article: art, name: { uk: p.name, ru: '' }, price: Number(p.price) || 0, colors, sizes, stock_mode: 'manual', gender: 'female' };
+  const r = await api('POST', '/api/site/admin/products', { product_id: p.id, slug: `${slugify(p.name)}-${slugify(art)}`.replace(/^-/, ''), category_id: '', published: false, data });
+  await load();
+  editProduct(S.products.find((x) => x.id === r.id));
+}
+
+const GCATS = [[1604, 'Одяг (загальне)'], [2271, 'Сукні'], [204, 'Штани'], [1594, 'Костюми'], [212, 'Блузи та топи'], [5322, 'Спортивний одяг'], [208, 'Домашній одяг і піжами'], [203, 'Верхній одяг'], [1581, 'Спідниці']];
+function editProduct(p) {
+  const d = JSON.parse(JSON.stringify(p.data || {}));
+  d.colors ||= []; d.sizes ||= []; d.specs ||= []; d.size_table ||= { rows: [], note: {} }; d.unavailable ||= [];
+  const st = { slug: p.slug, category_id: p.category_id, published: p.published, sort: p.sort, product_id: p.product_id };
+  const F = { d, st };
+  const body = () => `
+    <div class="grid3">
+      ${field('Адреса сторінки', 'st.slug', F, { hint: 'латиницею, напр. tepla-suknya-93; після публікації краще не міняти' })}
+      ${field('Категорія', 'st.category_id', F, { type: 'select', options: [['', '— оберіть —'], ...S.categories.map((c) => [c.id, c.data.name?.uk || c.id])] })}
+      ${field('Порядок у списку', 'st.sort', F, { type: 'number', hint: 'менше число — вище' })}
+    </div>
+    ${field('Назва', 'd.name', F, { type: 'l2', max: 150 })}
+    <p class="hint">Без «великих розмірів» і розмірного ряду — їх сайт додасть у заголовок сам.</p>
+    <div class="grid4">
+      ${field('Артикул', 'd.article', F)}
+      ${field('Ціна, грн', 'd.price', F, { type: 'number' })}
+      ${field('Стара ціна, грн', 'd.old_price', F, { type: 'number', hint: 'лише якщо справді продавали дорожче' })}
+      ${field('Позначка', 'd.badge', F, { type: 'select', options: [['', 'немає'], ['new', 'Новинка'], ['hit', 'Хіт']] })}
+    </div>
+    <div class="grid3">
+      ${field('Для кого', 'd.gender', F, { type: 'select', options: [['female', 'Жінкам'], ['male', 'Чоловікам']] })}
+      ${field('Категорія Google', 'd.google_category', F, { type: 'select', options: GCATS })}
+      ${field('Теги', 'd.tags', F, { type: 'list', hint: 'через кому, латиницею: tepla, flis, angora, svyatkovyy… З них будуються підбірки' })}
+    </div>
+    ${field('Опис', 'd.description_raw', F, { type: 'l2area', tall: true })}
+    <p class="hint">Порожній рядок — новий абзац. Рядки, що починаються з «- », — список.</p>
+
+    <div class="sec"><h3>Характеристики</h3><div id="specs">${d.specs.map((s, i) => specRow(s, i)).join('')}</div><button class="btn sm" id="add-spec">+ рядок</button></div>
+
+    <div class="sec"><h3>Розміри і кольори</h3>
+      ${field('Розміри', 'd.sizes', F, { type: 'list', hint: 'через кому, як у CRM: 52-54, 56-58, 60-62' })}
+      <div id="colors">${d.colors.map((c, i) => colorBox(c, i)).join('')}</div>
+      <button class="btn sm" id="add-color">+ колір</button>
+    </div>
+
+    <div class="sec"><h3>Наявність</h3>
+      ${field('', 'd.stock_mode', F, { type: 'select', options: [['manual', 'Вручну: усе в наявності, крім позначених нижче'], ['crm', 'За складом CRM (кольори й розміри мають збігатися з назвами на складі)']] })}
+      <div id="matrix"></div>
+    </div>
+
+    <div class="sec"><h3>Таблиця розмірів</h3>
+      <p class="hint">Заміри готового виробу, см. Значення через кому — по одному на кожен розмір.</p>
+      <div id="strows">${d.size_table.rows.map((r, i) => stRow(r, i)).join('')}</div><button class="btn sm" id="add-st">+ рядок</button>
+      ${field('Примітка під таблицею', 'd.size_table.note', F, { type: 'l2' })}
+    </div>
+
+    <div class="sec"><h3>Для Google (необов’язково)</h3>
+      <p class="hint">Порожньо — сайт складе заголовок і опис сам із назви, розмірів і ціни. Це оптимальний варіант.</p>
+      ${field('Заголовок сторінки (title)', 'd.seo_title', F, { type: 'l2', max: 120 })}
+      ${field('Опис для пошуку (description)', 'd.seo_desc', F, { type: 'l2', max: 200 })}
+    </div>
+    <div class="sec">${field('', 'st.published', F, { type: 'check', text: 'Показувати на сайті' })}</div>`;
+  const specRow = (s, i) => `<div class="grid2" data-spec="${i}"><div class="lang"><div data-l="UA"><input data-sk="k.uk" value="${esc(s.k?.uk)}" placeholder="Тканина"></div><div data-l="RU"><input data-sk="k.ru" value="${esc(s.k?.ru)}" placeholder="Ткань"></div></div><div class="lang"><div data-l="UA"><input data-sk="v.uk" value="${esc(s.v?.uk)}"></div><div data-l="RU"><input data-sk="v.ru" value="${esc(s.v?.ru)}"></div></div></div>`;
+  const stRow = (r, i) => `<div class="grid2 st-table" data-st="${i}" style="margin-bottom:6px"><div class="lang"><div data-l="UA"><input data-sk="label.uk" value="${esc(r.label?.uk)}" placeholder="Обхват грудей"></div><div data-l="RU"><input data-sk="label.ru" value="${esc(r.label?.ru)}" placeholder="Обхват груди"></div></div><input data-sk="values" value="${esc((r.values || []).join(', '))}" placeholder="108, 114, 122"></div>`;
+  const colorBox = (c, i) => `<div class="color" data-color="${i}">
+      <div class="grid4">
+        <label class="f"><span>Колір UA</span><input data-ck="name.uk" value="${esc(c.name?.uk)}"></label>
+        <label class="f"><span>Колір RU</span><input data-ck="name.ru" value="${esc(c.name?.ru)}"></label>
+        <label class="f"><span>Ключ (латиницею)</span><input data-ck="key" value="${esc(c.key)}"></label>
+        <label class="f"><span>Відтінок</span><input type="color" data-ck="hex" value="${esc(c.hex || '#999999')}" style="height:34px;padding:2px"></label>
+      </div>
+      <div class="photos">${(c.photos || []).map((ph, j) => `<div class="photo"><img src="${esc(img(ph.w480))}" alt=""><div class="ops"><button data-mv="-1" data-j="${j}" title="Лівіше">←</button><button data-del="${j}" title="Прибрати">✕</button><button data-mv="1" data-j="${j}" title="Правіше">→</button></div></div>`).join('')}
+        <label class="upload">+ фото<input type="file" accept="image/*" multiple hidden></label></div>
+      <div class="row" style="margin-top:8px"><span class="muted small">Перше фото — головне в каталозі. Від 900 px завширшки, без тексту на фото.</span><span class="grow"></span><button class="btn sm danger" data-rm-color>Видалити колір</button></div>
+    </div>`;
+
+  function collect() {
+    readForm($('#dlg-body'), F);
+    d.specs = $$('[data-spec]').map((row) => { const s = {}; $$('[data-sk]', row).forEach((el) => setVal(s, el.dataset.sk, el.value.trim())); return s; });
+    d.size_table.rows = $$('[data-st]').map((row) => { const r = {}; $$('[data-sk]', row).forEach((el) => setVal(r, el.dataset.sk, el.dataset.sk === 'values' ? el.value.split(',').map((x) => x.trim()).filter(Boolean) : el.value.trim())); return r; });
+    $$('[data-color]').forEach((box) => { const c = d.colors[+box.dataset.color]; $$('[data-ck]', box).forEach((el) => setVal(c, el.dataset.ck, el.value.trim())); });
+    d.unavailable = $$('[data-un]').filter((el) => !el.checked).map((el) => el.dataset.un);
+  }
+  function matrix() {
+    const m = $('#matrix');
+    if ($('[data-k="d.stock_mode"]').value === 'crm') { m.innerHTML = '<p class="hint">Наявність береться зі складу CRM при кожній публікації (автоматично раз на годину).</p>'; return; }
+    m.innerHTML = d.colors.length && d.sizes.length ? `<table class="matrix"><tr><th></th>${d.sizes.map((s) => `<th>${esc(s)}</th>`).join('')}</tr>${d.colors.map((c) => `<tr><td style="text-align:left">${esc(c.name?.uk || c.key)}</td>${d.sizes.map((s) => `<td><input type="checkbox" data-un="${esc(c.key)}:${esc(s)}" ${d.unavailable.includes(`${c.key}:${s}`) ? '' : 'checked'}></td>`).join('')}</tr>`).join('')}</table><p class="hint">Зніміть позначку, якщо колір/розмір закінчився.</p>` : '<p class="hint">Додайте розміри й кольори.</p>';
+  }
+  function redraw() { const y = $('#dlg-body').parentElement.scrollTop; $('#dlg-body').innerHTML = body(); wire(); dlg.scrollTop = y; }
+  function wire() {
+    matrix();
+    $('[data-k="d.stock_mode"]').addEventListener('change', () => { collect(); matrix(); });
+    $('[data-k="d.sizes"]').addEventListener('change', () => { collect(); matrix(); });
+    $('#add-spec').onclick = () => { collect(); d.specs.push({}); redraw(); };
+    $('#add-st').onclick = () => { collect(); d.size_table.rows.push({}); redraw(); };
+    $('#add-color').onclick = () => { collect(); d.colors.push({ key: '', name: { uk: '', ru: '' }, hex: '#999999', photos: [] }); redraw(); };
+    $$('[data-ck="name.uk"]').forEach((el) => el.addEventListener('change', () => { const k = el.closest('[data-color]').querySelector('[data-ck="key"]'); if (!k.value) k.value = slugify(el.value); }));
+    $$('[data-color]').forEach((box) => {
+      const c = () => d.colors[+box.dataset.color];
+      $('[data-rm-color]', box).onclick = () => { if (!confirm('Видалити колір разом з фото?')) return; collect(); d.colors.splice(+box.dataset.color, 1); redraw(); };
+      $$('[data-del]', box).forEach((b) => b.onclick = () => { collect(); c().photos.splice(+b.dataset.del, 1); redraw(); });
+      $$('[data-mv]', box).forEach((b) => b.onclick = () => { collect(); const a = c().photos, j = +b.dataset.j, k = j + +b.dataset.mv; if (k < 0 || k >= a.length) return; [a[j], a[k]] = [a[k], a[j]]; redraw(); });
+      $('input[type=file]', box).addEventListener('change', run(async (e) => {
+        collect();
+        if (!SLUGRE.test(st.slug)) throw new Error('Спершу вкажіть адресу сторінки');
+        if (!SLUGRE.test(c().key)) throw new Error('Вкажіть ключ кольору латиницею');
+        const up = $('.upload', box);
+        for (const [n, f] of [...e.target.files].entries()) {
+          up.firstChild.textContent = `${n + 1}/${e.target.files.length}…`;
+          const r = await api('POST', `/api/site/admin/photo?slug=${encodeURIComponent(st.slug)}&color=${encodeURIComponent(c().key)}`, undefined, f);
+          c().photos.push(r);
+        }
+        redraw();
+        toast('Фото завантажено — не забудьте зберегти товар');
+      }));
+    });
+  }
+  openDlg(d.name?.uk || 'Товар', body(), `<button class="btn danger" id="p-del">Видалити</button> <button class="btn pri" id="p-save">Зберегти</button>`);
+  wire();
+  $('#p-save').onclick = run(async () => {
+    collect();
+    await api('PUT', `/api/site/admin/products/${p.id}`, { ...st, data: d });
+    toast('Збережено. Зміни з’являться на сайті після публікації');
+    dlg.close(); await load();
+  });
+  $('#p-del').onclick = run(async () => {
+    if (!confirm('Прибрати товар із сайту? У CRM він залишиться.')) return;
+    await api('DELETE', `/api/site/admin/products/${p.id}`);
+    dlg.close(); await load();
+  });
+}
+const SLUGRE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+// ===== Категорії / Підбірки / Статті: список + форма =====
+function listPage({ items, cols, empty, onNew, onEdit, newLabel }) {
+  $('#main').innerHTML = `<div class="row" style="margin-bottom:14px"><button class="btn" id="new">${newLabel}</button></div>
+    ${items.length ? `<table><thead><tr>${cols.map((c) => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${items.map((it, i) => `<tr class="click" data-i="${i}">${cols.map((c) => `<td>${c[1](it)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : `<div class="card empty">${empty}</div>`}`;
+  $('#new').onclick = onNew;
+  $$('tr[data-i]').forEach((tr) => tr.onclick = () => onEdit(items[+tr.dataset.i]));
+}
+function formDlg({ title, html, onSave, onDelete }) {
+  openDlg(title, html, `${onDelete ? '<button class="btn danger" id="f-del">Видалити</button> ' : ''}<button class="btn pri" id="f-save">Зберегти</button>`);
+  $('#f-save').onclick = run(async () => { await onSave(readForm($('#dlg-body'))); toast('Збережено'); dlg.close(); await load(); });
+  if (onDelete) $('#f-del').onclick = run(async () => { if (!confirm('Видалити?')) return; await onDelete(); dlg.close(); await load(); });
+}
+const seoBlock = (o) => `<div class="sec"><h3>Для Google</h3>${field('Заголовок сторінки (title)', 'data.seo_title', o, { type: 'l2', max: 120, hint: 'Головний запит + уточнення, до 60 символів. Порожньо — береться H1' })}${field('Опис для пошуку (description)', 'data.seo_desc', o, { type: 'l2', max: 200, hint: '140–160 символів: що тут є + оплата при отриманні / обмін' })}</div>`;
+
+function renderCategories() {
+  listPage({
+    items: S.categories, newLabel: '+ Категорія', empty: 'Категорій немає',
+    cols: [['Назва', (c) => esc(c.data.name?.uk)], ['Адреса', (c) => `/${esc(c.slug)}/`], ['Товарів', (c) => S.products.filter((p) => p.category_id === c.id && p.published).length], ['Сторінки розмірів', (c) => (c.data.size_pages ? 'так' : '—')]],
+    onNew: () => editCategory({ id: '', slug: '', sort: S.categories.length + 1, data: { size_pages: true } }, true),
+    onEdit: (c) => editCategory(c),
+  });
+}
+function editCategory(c, isNew) {
+  const o = JSON.parse(JSON.stringify(c));
+  formDlg({
+    title: isNew ? 'Нова категорія' : c.data.name?.uk,
+    html: `<div class="grid3">${field('Адреса', 'slug', o, { hint: 'латиницею: sukni' })}${field('Порядок', 'sort', o, { type: 'number' })}<div></div></div>
+      ${field('Назва (меню)', 'data.name', o, { type: 'l2' })}
+      ${field('Заголовок H1', 'data.h1', o, { type: 'l2', hint: 'з головним запитом: «Жіночі сукні великих розмірів»' })}
+      ${field('Вступ під заголовком', 'data.intro', o, { type: 'l2' })}
+      ${field('Текст під товарами', 'data.text_raw', o, { type: 'l2area', tall: true, hint: '«## » на початку абзацу — підзаголовок. 150–300 слів, корисно, без переліку ключових слів' })}
+      ${field('', 'data.size_pages', o, { type: 'check', text: 'Сторінки «… 56 розміру» (коли є 3+ товари цього розміру)' })}
+      ${seoBlock(o)}`,
+    onSave: (v) => { const slug = v.slug.trim(); return api('PUT', `/api/site/admin/categories/${encodeURIComponent(isNew ? slug : c.id)}`, { slug, sort: v.sort, data: { ...c.data, ...v.data } }); },
+    onDelete: isNew ? null : () => api('DELETE', `/api/site/admin/categories/${encodeURIComponent(c.id)}`),
+  });
+}
+
+function renderCollections() {
+  listPage({
+    items: S.collections, newLabel: '+ Підбірка', empty: 'Підбірки — сторінки під пошукові запити: «теплі сукні», «одяг з ангори». Товари потрапляють туди за тегами.',
+    cols: [['Назва', (c) => esc(c.data.name?.uk)], ['Адреса', (c) => `/${esc(c.slug)}/`], ['Відбір', (c) => esc([...(c.data.filter?.categories || []).map(catName), ...(c.data.filter?.tags || []).map((t) => '#' + t)].join(', '))]],
+    onNew: () => editCollection({ id: '', slug: '', data: { filter: { gender: 'female' } } }, true),
+    onEdit: (c) => editCollection(c),
+  });
+}
+function editCollection(c, isNew) {
+  const o = JSON.parse(JSON.stringify(c));
+  const f = o.data.filter || {};
+  formDlg({
+    title: isNew ? 'Нова підбірка' : c.data.name?.uk,
+    html: `<div class="grid3">${field('Адреса', 'slug', o, { hint: 'латиницею: tepli-sukni' })}${field('Батьківська категорія (крихти)', 'data.parent', o, { type: 'select', options: [['', '—'], ...S.categories.map((x) => [x.id, x.data.name?.uk])] })}${field('Для кого', 'data.filter.gender', o, { type: 'select', options: [['', 'усі'], ['female', 'жінкам'], ['male', 'чоловікам']] })}</div>
+      <label class="f"><span>Лише з категорій</span><div class="chips">${S.categories.map((x) => `<label><input type="checkbox" data-cat="${esc(x.id)}" ${(f.categories || []).includes(x.id) ? 'checked' : ''}> ${esc(x.data.name?.uk)}</label>`).join('')}</div></label>
+      ${field('Теги (будь-який з них)', 'data.filter.tags', o, { type: 'list', hint: 'товар потрапляє в підбірку, якщо має хоч один тег. Щоб сторінка з’явилась, потрібно 2+ товари' })}
+      ${field('Назва', 'data.name', o, { type: 'l2' })}
+      ${field('Заголовок H1', 'data.h1', o, { type: 'l2' })}
+      ${field('Вступ', 'data.intro', o, { type: 'l2' })}
+      ${field('Текст під товарами', 'data.text_raw', o, { type: 'l2area', tall: true })}
+      ${seoBlock(o)}`,
+    onSave: (v) => {
+      const slug = v.slug.trim();
+      const filter = { ...(v.data.filter.gender ? { gender: v.data.filter.gender } : {}), ...(v.data.filter.tags.length ? { tags: v.data.filter.tags } : {}) };
+      const cats = $$('[data-cat]').filter((x) => x.checked).map((x) => x.dataset.cat);
+      if (cats.length) filter.categories = cats;
+      return api('PUT', `/api/site/admin/collections/${encodeURIComponent(isNew ? slug : c.id)}`, { slug, data: { ...c.data, ...v.data, filter, parent: v.data.parent || undefined } });
+    },
+    onDelete: isNew ? null : () => api('DELETE', `/api/site/admin/collections/${encodeURIComponent(c.id)}`),
+  });
+}
+
+function renderArticles() {
+  listPage({
+    items: S.articles, newLabel: '+ Стаття', empty: 'Статті відповідають на питання покупців («як обрати розмір», «що вдягнути на свято») і ведуть на товари.',
+    cols: [['Заголовок', (a) => esc(a.data.title?.uk)], ['Адреса', (a) => `/statti/${esc(a.slug)}/`], ['Дата', (a) => esc(String(a.pub_date).slice(0, 10))], ['', (a) => (a.published ? '<span class="pill ok">на сайті</span>' : '<span class="pill off">чернетка</span>')]],
+    onNew: () => editArticle({ slug: '', published: false, pub_date: new Date().toISOString().slice(0, 10), data: {} }, true),
+    onEdit: (a) => editArticle(a),
+  });
+}
+function editArticle(a, isNew) {
+  const o = JSON.parse(JSON.stringify(a)); o.pub_date = String(o.pub_date).slice(0, 10);
+  const prods = S.products.filter((p) => p.published);
+  const sel = o.data.products || [];
+  formDlg({
+    title: isNew ? 'Нова стаття' : a.data.title?.uk,
+    html: `<div class="grid3">${field('Адреса', 'slug', o, { hint: 'латиницею з ключовими словами' })}${field('Дата', 'pub_date', o, { type: 'date' })}<div></div></div>
+      ${field('Заголовок (H1)', 'data.title', o, { type: 'l2', max: 120 })}
+      ${field('Опис для пошуку', 'data.desc', o, { type: 'l2', max: 200 })}
+      ${field('Текст', 'data.body_raw', o, { type: 'l2area', tall: true, hint: '«## » — підзаголовок, «- » — список. Посилання: [[/sukni/|сукні великих розмірів]]' })}
+      <div class="grid2">${field('Обкладинка: товар', 'data.cover.product', o, { type: 'select', options: [['', '—'], ...prods.map((p) => [p.id, p.data.name?.uk])] })}${field('Номер кольору (0 — перший)', 'data.cover.color', o, { type: 'number' })}</div>
+      <label class="f"><span>Товари під статтею</span><div class="chips">${prods.map((p) => `<label><input type="checkbox" data-ap="${p.id}" ${sel.includes(p.id) ? 'checked' : ''}> ${esc(p.data.name?.uk)}</label>`).join('')}</div></label>
+      ${field('', 'published', o, { type: 'check', text: 'Опублікувати' })}`,
+    onSave: (v) => {
+      const slug = v.slug.trim();
+      const cover = v.data.cover.product ? { product: +v.data.cover.product, color: +v.data.cover.color || 0 } : undefined;
+      if (v.published && (!v.data.title.uk || !v.data.body_raw.uk || !cover)) throw new Error('Для публікації потрібні заголовок, текст і обкладинка');
+      const data = { ...a.data, ...v.data, cover, products: $$('[data-ap]').filter((x) => x.checked).map((x) => +x.dataset.ap) };
+      const save = () => api('PUT', `/api/site/admin/articles/${encodeURIComponent(slug)}`, { published: v.published, pub_date: v.pub_date, data });
+      return !isNew && slug !== a.slug ? save().then(() => api('DELETE', `/api/site/admin/articles/${encodeURIComponent(a.slug)}`)) : save();
+    },
+    onDelete: isNew ? null : () => api('DELETE', `/api/site/admin/articles/${encodeURIComponent(a.slug)}`),
+  });
+}
+
+// ===== Відгуки =====
+async function renderReviews() {
+  const st = { pending: 'нові', approved: 'на сайті', rejected: 'відхилені' };
+  const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  $('#main').innerHTML = `
+    <div class="card"><h2>Відгуки покупців</h2>${S.reviews.length ? S.reviews.map((r) => `<div class="rev" data-id="${r.id}">
+      <div class="row"><span class="stars">${stars(r.rating)}</span><strong>${esc(r.name)}</strong><span class="muted small">${esc(r.product || '')} ${esc(r.size)} · замовлення ${r.order_id || '—'} · ${new Date(r.created_at).toLocaleDateString('uk-UA')}</span><span class="grow"></span><span class="pill ${r.status === 'approved' ? 'ok' : r.status === 'pending' ? 'warn' : 'off'}">${st[r.status]}</span></div>
+      <p style="margin:6px 0">${esc(r.text)}</p>
+      <div class="row">${r.status !== 'approved' ? '<button class="btn sm" data-s="approved">Показати на сайті</button>' : ''}${r.status !== 'rejected' ? '<button class="btn sm" data-s="rejected">Приховати</button>' : ''}<button class="btn sm danger" data-s="delete">Видалити</button></div></div>`).join('') : '<p class="muted">Поки немає. Надішліть покупцям посилання нижче.</p>'}</div>
+    <div class="card"><h2>Попросити відгук</h2><p class="muted small">Замовлення «Продажа» за 60 днів з товарами сайту. Створіть посилання і надішліть покупцю у Viber/SMS — відгук прийде сюди на перевірку. Відгуки лише від реальних покупців: так вимагає Google.</p><div id="cand" class="muted">Завантаження…</div></div>`;
+  $$('.rev [data-s]').forEach((b) => b.onclick = run(async () => {
+    if (b.dataset.s === 'delete' && !confirm('Видалити відгук?')) return;
+    await api('POST', `/api/site/admin/reviews/${b.closest('.rev').dataset.id}`, { status: b.dataset.s }); await load();
+  }));
+  const list = await api('GET', '/api/site/admin/review-candidates');
+  $('#cand').innerHTML = list.length ? `<table><tbody>${list.map((o) => `<tr><td>№${o.id}</td><td>${esc(o.full_name)}<div class="small muted">${esc(o.phone)}</div></td><td>${esc(o.articles)}</td><td>${o.used_at ? '<span class="pill ok">відгук залишено</span>' : `<button class="btn sm" data-link="${o.id}">${o.token ? 'Копіювати посилання' : 'Створити посилання'}</button>`}</td></tr>`).join('')}</tbody></table>` : 'Немає замовлень зі статусом «Продажа» з товарами сайту.';
+  $$('[data-link]').forEach((b) => b.onclick = run(async () => {
+    const r = await api('POST', `/api/site/admin/review-link/${b.dataset.link}`);
+    const msg = `Дякуємо за покупку! Будемо вдячні за відгук — він допоможе іншим обрати розмір: ${r.url}`;
+    await navigator.clipboard.writeText(msg).catch(() => prompt('Скопіюйте:', msg));
+    b.textContent = 'Скопійовано';
+    toast('Текст з посиланням скопійовано');
+  }));
+}
+
+// ===== Налаштування =====
+function renderSettings() {
+  const s = JSON.parse(JSON.stringify(S.settings));
+  $('#main').innerHTML = `
+    <div class="card"><h2>Магазин</h2>
+      <div class="grid3">${field('Домен', 'domain', s, { ph: 'example.com.ua', hint: 'без https://' })}${field('Назва магазину', 'brand', s)}${field('Обмін/повернення, днів', 'returnDays', s, { type: 'number', hint: 'не менше 14 (закон)' })}</div>
+      <div class="grid3">${field('Телефон', 'phone', s, { ph: '+380 67 000 00 00' })}${field('Viber (номер)', 'viber', s, { ph: '+380670000000' })}${field('Telegram', 'telegram', s, { ph: '@username' })}</div>
+      <div class="grid3">${field('Instagram', 'instagram', s, { ph: '@username' })}${field('E-mail', 'email', s)}<div></div></div>
+      ${field('', 'autoPublish', s, { type: 'check', text: 'Автоматично оновлювати сайт раз на годину, якщо змінились товари, наявність чи відгуки' })}
+    </div>
+    <div class="card"><h2>Хостинг (FTP)</h2>
+      <p class="muted small">Дані з панелі Хостинг Україна → FTP-акаунти. Папка — корінь сайту, напр. /example.com.ua/www</p>
+      <div class="grid4">${field('Сервер', 'ftp.host', s)}${field('Логін', 'ftp.user', s)}<label class="f"><span>Пароль</span><input type="password" data-k="ftp.pass" value="${esc(s.ftp.pass)}" autocomplete="new-password"></label>${field('Папка сайту', 'ftp.dir', s)}</div>
+      ${field('', 'ftp.secure', s, { type: 'check', text: 'FTPS (шифроване з’єднання)' })}
+      <button class="btn" id="ftp-test">Перевірити з’єднання</button>
+    </div>
+    <div class="card"><h2>Резерв для замовлень</h2>
+      <p class="muted small">Якщо CRM недоступна, сайт збереже замовлення у файл на хостингу і надішле в Telegram.</p>
+      <div class="grid2">${field('Токен Telegram-бота', 'tgToken', s)}${field('ID чату', 'tgChat', s)}</div>
+    </div>
+    <button class="btn pri" id="s-save">Зберегти налаштування</button>`;
+  $('#s-save').onclick = run(async () => { await api('PUT', '/api/site/admin/settings', readForm($('#main'), {})); toast('Збережено'); await load(); });
+  $('#ftp-test').onclick = run(async () => { await api('PUT', '/api/site/admin/settings', readForm($('#main'), {})); const r = await api('POST', '/api/site/admin/ftp-test'); toast(`З’єднання є, у папці ${r.files} файлів`); });
+}
+
+{ const t = location.hash.match(/^#tab-(\w+)$/); if (t && document.querySelector('[data-tab=' + t[1] + ']')) { tab = t[1]; document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab)); } }
+load().catch((e) => { $('#main').innerHTML = `<div class="card empty">${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>
